@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tristan Lassiter’s technical art portfolio. Light and shadow across the page are rendered using Radiance Cascades.">
+  <title>Tristan Lassiter / Radiance Cascades</title>
+  <link rel="stylesheet" href="radiance-portfolio.css">
+  <script src="light-studies.js" defer></script>
+  <script src="radiance-portfolio.js" defer></script>
+</head>
+<body id="top">
+  <canvas id="radiance-page" aria-hidden="true" hidden></canvas>
+  <div class="probe-seam" id="probe-seam" aria-hidden="true" hidden><span>‹ ›</span></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap mast">
+    <a class="signature" href="#top">Tristan Lassiter</a>
+    <nav aria-label="Portfolio"><a href="#work">Work</a><a href="#lab">Lab</a><a href="#experience">Experience</a><a href="#contact">Contact</a></nav>
+  </header>
+
+  <main class="wrap" id="main">
+    <section class="opening" aria-labelledby="intro">
+      <div class="intro">
+        <div>
+          <p class="role-name">Staff Technical Artist</p>
+          <h1 id="intro">Real-time graphics.<br><em data-light-text="cyan" tabindex="0">Tools for artists.</em></h1>
+        </div>
+        <div class="intro-summary">
+          <p>I build rendering systems, asset pipelines, and tools for games and VR.</p>
+          <a class="action" href="#work">View selected work</a>
+        </div>
+      </div>
+      <div class="optics-hero">
+        <div class="optics-stage">
+          <span class="optics-name" aria-hidden="true">tristan</span>
+          <span class="optics-drag" aria-hidden="true">Drag to aim</span>
+        </div>
+        <div class="optics-caption" hidden>
+          <p>Stained glass &amp; fog</p>
+          <button type="button" id="play" aria-pressed="true">Pause motion</button>
+          <details class="optics-settings">
+            <summary>Scene controls</summary>
+            <div class="optics-controls">
+              <div class="optics-modes" role="group" aria-label="Choose a lighting effect">
+                <button type="button" data-mode="fog" aria-pressed="false">Fog</button>
+                <button type="button" data-mode="glass" aria-pressed="false">Stained glass</button>
+                <button type="button" data-mode="both" aria-pressed="true">Combined</button>
+              </div>
+              <label>Beam angle <input id="beam-angle" type="range" min="-100" max="100" value="0"></label>
+              <label>Glass angle <input id="glass-angle" type="range" min="-100" max="100" value="0"></label>
+              <label>Fog density <input id="fog-density" type="range" min="0" max="100" value="64"></label>
+              <button type="button" id="shutter" aria-pressed="true">Shutter</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="work" aria-labelledby="work-title">
+      <div class="partition" aria-hidden="true"><i data-baffle></i><i data-baffle data-reflector="cobalt"></i><i data-emitter="cyan"></i></div>
+      <h2 id="work-title">Selected work</h2>
+      <div class="entries">
+        <article class="project">
+          <i class="row-edge" data-baffle aria-hidden="true"></i>
+          <p class="role-name">Meta Reality Labs / Standalone VR</p>
+          <h3><span data-light-text="cyan" tabindex="0">Quest home environments</span></h3>
+          <p>I led technical art for five Quest homes shipped for Meta Connect 2025, working across USD assets, materials, and rendering performance on standalone headsets.</p>
+          <details><summary>My contribution</summary><p>I built USD asset and material workflows and profiled rendering performance on standalone headsets.</p></details>
+        </article>
+        <article class="project">
+          <i class="row-edge" data-baffle aria-hidden="true"></i>
+          <p class="role-name">Blender / Unreal Engine</p>
+          <h3><span data-light-text="peach" tabindex="0">Geometry Nodes Bridge</span></h3>
+          <p>Preview and bake procedural Blender assets inside Unreal Editor through a shared Blender worker.</p>
+          <a href="https://github.com/lassiiter/blender-geometry-nodes-to-unreal">View the source</a>
+        </article>
+        <article class="project">
+          <i class="row-edge" data-baffle aria-hidden="true"></i>
+          <p class="role-name">Unity / C#</p>
+          <h3><span data-light-text="violet" tabindex="0">Shadow Volume NavMesh</span></h3>
+          <p>A Unity experiment that turns moving shadows into walkable space.</p>
+          <a href="graphics-debugger.html">Explore the debugger</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="lab" aria-labelledby="lab-title">
+      <div class="partition" aria-hidden="true"><i data-baffle data-reflector="amethyst"></i><i data-baffle></i><i data-emitter="violet"></i></div>
+      <h2 id="lab-title">Rendering lab</h2>
+      <div class="entries lab">
+        <a href="rendering-studies.html#cascades"><strong data-light-text="cyan">Radiance Cascades</strong><span>Move a light through an architectural cutaway</span></a>
+        <a href="rendering-studies.html?inspect=1#caustics"><strong data-light-text="violet">Spectral caustics</strong><span>Trace light through three virtual lenses</span></a>
+        <a href="https://github.com/lassiiter/opengl-rasterizer"><strong data-light-text="peach">OpenGL rasterizer</strong><span>Physically based rendering and live materials</span></a>
+        <a href="https://lassiiter.github.io/shadle/"><strong data-light-text="lime">Shadle</strong><span>Play a daily GLSL shader challenge</span></a>
+        <details class="implementation"><summary>How the page is lit</summary>
+          <p>Glass filters the beam, pointer light, and placed lights in the same scene. The cascades carry RGB transmission, and the fog scatters light from those sources.</p>
+          <p>The renderer measures partitions and project dividers from the HTML layout. The pointer and placed lights use the same visibility test against those surfaces. Four cascades carry light from fixtures and letterforms, plus a diffuse bounce from colored reflectors.</p>
+          <p><a href="https://doi.org/10.1093/rasti/rzae062">Osborne and Sannikov’s bilinear fix</a> · <a href="https://arxiv.org/abs/2505.02041">Holographic Radiance Cascades</a> · <a href="https://arxiv.org/abs/2607.20384">Split Radiance Cascades</a></p>
+        </details>
+        <figure class="lighting-study" id="lighting">
+          <div class="light-chamber" role="group" aria-label="Lighting chamber. Tap or click to pin a light.">
+            <i class="baffle baffle-one" data-baffle aria-hidden="true"></i>
+            <i class="baffle baffle-two" data-baffle aria-hidden="true"></i>
+            <i class="baffle baffle-three" data-baffle aria-hidden="true"></i>
+            <i class="baffle baffle-four" data-baffle aria-hidden="true"></i>
+            <i class="baffle reflector" data-baffle data-reflector="cobalt" aria-hidden="true"></i>
+            <i class="emitter emitter-cyan" data-emitter="cyan" aria-hidden="true"></i>
+            <i class="emitter emitter-violet" data-emitter="violet" aria-hidden="true"></i>
+            <span class="reflector-label" aria-hidden="true">Cobalt reflector</span>
+          </div>
+          <figcaption>
+            <div class="scene-caption"><strong>Radiance Cascades</strong><span>Live page lighting</span></div>
+            <p class="instructions">Move the light, click the chamber to pin it, or hover over a project title to light it up.</p>
+            <div class="light-controls" id="light-controls" hidden>
+              <div class="control-row">
+                <button id="follow" type="button" aria-pressed="true">Follow pointer</button>
+                <button id="bounce" type="button" aria-pressed="true">Diffuse bounce</button>
+                <button id="show-probes" type="button" aria-pressed="false" aria-controls="probe-controls">Inspect probes</button>
+              </div>
+              <div class="control-row pin-controls">
+                <button id="pin-light" type="button">Pin light</button>
+                <button id="clear-pins" type="button" disabled>Clear pins</button>
+                <output id="pin-status" aria-live="polite">0 of 5 pinned</output>
+              </div>
+              <div class="control-row" id="probe-controls" hidden>
+                <label class="quality-control">Split <input id="split" type="range" min="6" max="94" value="62"></label>
+                <label class="quality-control">Cascade <select id="probe-level"><option value="0">0 / Near</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3 / Far</option></select></label>
+              </div>
+              <details class="renderer-controls">
+                <summary>Renderer settings</summary>
+                <div class="control-row">
+                  <button id="near" type="button" aria-pressed="false">Near cascade only</button>
+                  <label class="quality-control">Quality <select id="quality"><option value="refined">Refined</option><option value="original">Original</option></select></label>
+                </div>
+                <div class="axes">
+                  <label>X <input id="light-x" type="range" min="0" max="100" value="78"></label>
+                  <label>Y <input id="light-y" type="range" min="0" max="100" value="41"></label>
+                </div>
+              </details>
+            </div>
+            <p id="lighting-status" role="status"></p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="experience" aria-labelledby="experience-title">
+      <div class="partition" aria-hidden="true"><i data-baffle></i><i data-baffle></i><i data-emitter="peach"></i></div>
+      <h2 id="experience-title">Experience</h2>
+      <dl class="entries roles">
+        <div><dt>Meta Reality Labs<span>2022–present</span></dt><dd>Staff Technical Artist. Quest environments, USD pipelines, and creator tooling.</dd></div>
+        <div><dt>Dream Sloth Games<span>2021–2023</span></dt><dd>Client UX and shaders for <cite>Duelyst II</cite>.</dd></div>
+        <div><dt>Bayer<span>2019–2022</span></dt><dd>Unity VR training and interactive equipment workflows from CAD.</dd></div>
+        <div><dt>Polymorphic Games<span>2017–2019</span></dt><dd>Real-time environments, props, terrain, and shaders for <cite>Project Hastur</cite>.</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="wrap foot" id="contact">
+    <h2>Get in touch.</h2>
+    <nav aria-label="Contact and work"><a href="https://www.linkedin.com/in/tristan-lassiter">LinkedIn</a><a href="https://github.com/lassiiter">GitHub</a><a href="https://lassiter.artstation.com/">ArtStation</a><a href="index.html">Concept gallery</a></nav>
+  </footer>
+  <div class="light-tools" id="light-tools" role="group" aria-label="Light palette" hidden>
+    <p id="placement-hint" hidden>Click or tap to place a light.</p>
+    <div class="light-bar">
+      <div class="swatches" role="group" aria-label="Light color">
+        <button type="button" data-light-color="pearl" style="--swatch:#ffe4c7" aria-label="Warm white" title="Warm white" aria-pressed="true"></button>
+        <button type="button" data-light-color="cyan" style="--swatch:#5fdbff" aria-label="Ice blue" title="Ice blue" aria-pressed="false"></button>
+        <button type="button" data-light-color="violet" style="--swatch:#b49aff" aria-label="Violet" title="Violet" aria-pressed="false"></button>
+        <button type="button" data-light-color="rose" style="--swatch:#ff6da4" aria-label="Rose" title="Rose" aria-pressed="false"></button>
+        <button type="button" data-light-color="peach" style="--swatch:#ff986b" aria-label="Coral" title="Coral" aria-pressed="false"></button>
+        <button type="button" data-light-color="lime" style="--swatch:#b4ef9a" aria-label="Lime" title="Lime" aria-pressed="false"></button>
+      </div>
+      <button id="placement-toggle" type="button" aria-label="Place lights" aria-pressed="false" aria-controls="placement-hint">Place</button>
+      <button id="clear-lights" type="button" aria-label="Clear placed lights" disabled>Clear</button>
+    </div>
+    <output id="placement-status" aria-live="polite"></output>
+  </div>
+</body>
+</html>

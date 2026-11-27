@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Six interactive ideas for a portfolio built around light.">
+  <title>Six light studies / Tristan Lassiter</title>
+  <link rel="stylesheet" href="six-light-studies.css">
+  <script src="light-studies.js" defer></script>
+  <script src="six-light-studies.js" defer></script>
+</head>
+<body class="wrap">
+  <header class="mast"><strong>Tristan Lassiter / Technical Art</strong><nav aria-label="More"><a href="radiance-portfolio.html">Radiance portfolio</a><a href="index.html">Concept gallery</a></nav></header>
+  <main>
+    <header class="intro">
+      <h1>Six light studies.</h1>
+      <p>Six ways light could shape the portfolio. Try the controls below each scene.</p>
+    </header>
+    <div class="studies">
+      <article class="study" id="shadow-name">
+        <div class="viewport"><canvas id="name-view" width="640" height="352" role="img" aria-label="A light projects fragments from three offset occluders onto a wall, forming the word tristan at the alignment point"></canvas></div>
+        <div class="body">
+          <h2>A name made of shadows</h2>
+          <p>Slide the lamp until three projections line up on the wall.</p>
+          <div class="controls"><label>Lamp position <input id="name-lamp" type="range" min="0" max="100" value="24"></label><button id="name-align" type="button">Align shadows</button><output id="name-status" for="name-lamp">Fragments</output></div>
+        </div>
+      </article>
+      <article class="study" id="cutaway">
+        <div class="viewport"><canvas id="cutaway-view" width="640" height="352" role="img" aria-label="A continuous architectural cutaway with a lit stair connecting rooms for worlds, tools, and shaders"></canvas></div>
+        <div class="body">
+          <h2>A continuous cutaway</h2>
+          <p>Descend through one building to see how each floor could introduce a new portfolio section.</p>
+          <div class="controls"><label>Camera depth <input id="cutaway-depth" type="range" min="0" max="100" value="17"></label><output id="cutaway-room" for="cutaway-depth">Worlds</output></div>
+        </div>
+      </article>
+      <article class="study" id="emissive-type">
+        <div class="viewport text-viewport">
+          <canvas id="type-view" width="640" height="352" role="img" aria-label="Project titles emit colored light and cast overlapping shadows around blocks"></canvas>
+          <div class="title-lights" role="group" aria-label="Emissive project titles">
+            <button type="button" data-title-light="0" aria-pressed="true">Worlds</button>
+            <button type="button" data-title-light="1" aria-pressed="false">Tools</button>
+            <button type="button" data-title-light="2" aria-pressed="false">Shaders</button>
+          </div>
+        </div>
+        <div class="body"><h2>Emissive typography</h2><p>Hover, focus, or select a title to use its letterforms as a colored light source.</p></div>
+      </article>
+      <article class="study" id="color-bounce">
+        <div class="viewport"><canvas id="bounce-view" width="640" height="352" role="img" aria-label="A warm-white lamp strikes a cobalt panel, which can bounce blue light into the room behind a divider"></canvas></div>
+        <div class="body">
+          <h2>Color that turns a corner</h2>
+          <p>A white lamp hits the cobalt panel. Switch off the bounce to see what the panel contributes.</p>
+          <div class="controls"><label>Move lamp <input id="bounce-lamp" type="range" min="0" max="100" value="34"></label><button id="bounce-toggle" type="button" aria-pressed="true">Diffuse bounce</button></div>
+        </div>
+      </article>
+      <article class="study" id="renderer-seam">
+        <div class="viewport seam-view">
+          <canvas id="seam-beauty" width="640" height="352" aria-hidden="true"></canvas>
+          <canvas id="seam-debug" width="640" height="352" aria-hidden="true"></canvas>
+          <div class="seam-line" aria-hidden="true"></div>
+          <span class="pass-label beauty-label">Lighting</span><span class="pass-label debug-label">Probe layout</span>
+        </div>
+        <div class="body">
+          <h2>A seam into the renderer</h2>
+          <p>Drag the split to see the finished light field beside its probe layout. Select a distance range.</p>
+          <div class="controls"><label>Split <input id="seam-split" type="range" min="0" max="100" value="53"></label><label>Cascade <select id="seam-cascade"><option value="0">0 / Near</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3 / Far</option></select></label><span id="seam-status" role="status"></span></div>
+        </div>
+      </article>
+      <article class="study" id="pinned-lights">
+        <div class="viewport"><canvas id="pinned-view" width="640" height="352" role="img" aria-label="A room where a cursor light and pinned colored sources mix around a central set of blocks"></canvas></div>
+        <div class="body">
+          <h2>Light you can leave behind</h2>
+          <p>Click the scene to pin a light, then move away. Each new light adds another color and shadow.</p>
+          <div class="controls"><button id="add-light" type="button">Add light</button><button id="reset-lights" type="button">Clear lights</button><output id="pinned-status" aria-live="polite">0 of 5 pinned</output></div>
+        </div>
+      </article>
+    </div>
+    <noscript><p>The six studies require JavaScript for their interactive renders.</p></noscript>
+  </main>
+  <footer>Tristan Lassiter · Rendering studies</footer>
+</body>
+</html>

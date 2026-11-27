@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow Atlas — Tristan Lassiter</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:normal}body{margin:0;font:1rem/1.5 "Segoe UI",Arial,sans-serif}h1,h2,h3,p,figure,dl,dd{margin:0}h1,h2,h3{line-height:1.02}button,input,select{font:inherit;color:inherit;max-width:100%}button,summary{cursor:pointer}a{color:inherit;text-underline-offset:.2em}a:hover{text-decoration-thickness:2px}:focus-visible{outline:3px solid var(--focus,#fd774a);outline-offset:3px}canvas,img{display:block;max-width:100%}main,section,article,div,figure{min-width:0}.skip{position:fixed;z-index:20;top:.25rem;left:.25rem;transform:translateY(-200%);background:white;color:black;padding:.5rem}.skip:focus{transform:none}footer{display:flex;justify-content:space-between;gap:.9rem 2rem;flex-wrap:wrap;padding:1.2rem max(4vw,1rem);font-size:.9rem}footer nav{display:flex;gap:1rem;flex-wrap:wrap}button{touch-action:manipulation}ul{padding:0;list-style:none}input[type=range]{cursor:pointer}noscript{display:block} @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+body{background:#080f0c;color:#c7e2bc;font-family:Consolas,monospace;--focus:#fcda75}
+main{max-width:1460px;margin:auto;padding:1.3rem 4vw 2rem}.bar{display:flex;justify-content:space-between;gap:1rem;border-block:1px solid #4a5e49;padding:.6rem 0;color:#a0ba97;text-transform:uppercase;letter-spacing:.15em;font-size:.82rem}
+.instrument{display:grid;grid-template-columns:.76fr 1.7fr;align-items:center;gap:3vw;min-height:77vh}.copy h1{font:900 clamp(3rem,6vw,6.7rem)/.87 "Arial Narrow",Arial,sans-serif;letter-spacing:-.085em;text-transform:uppercase;color:#d3f9a7}.copy p{max-width:29ch;margin:1.5rem 0}.copy label{font-size:.85rem;text-transform:uppercase;letter-spacing:.1em}.copy input{display:block;width:min(100%,17rem);margin:1rem 0;accent-color:#bee97c}.bearing{font-size:clamp(2.4rem,5vw,5rem);line-height:1;display:block;color:#edfbd9}
+.scope{display:grid;place-items:center;position:relative;padding:1rem;aspect-ratio:1.35;max-height:83vh}.scope:before{content:"";position:absolute;inset:2%;background:linear-gradient(90deg,transparent 49.9%,#68836355 50%,transparent 50.1%),linear-gradient(transparent 49.9%,#68836355 50%,transparent 50.1%);pointer-events:none}.scope canvas{width:min(100%,73vh);aspect-ratio:1;border-radius:50%;border:2px solid #87aa71;box-shadow:0 0 0 6px #132219,0 0 0 7px #55744d,0 0 70px #77965818;cursor:crosshair;touch-action:none}.scope span{position:absolute;color:#9bb98e;font-size:.8rem}.north{top:0}.east{right:1%}.key{display:flex;gap:1rem 2.5rem;align-items:center;flex-wrap:wrap;border-block:1px solid #4a5e49;padding:.85rem 0}.key i{display:inline-block;width:1rem;height:.75rem;margin-right:.5rem;background:#76985a}.key b{padding:.1rem .3rem;color:#080f0c;background:#c7e2bc}.key a{margin-left:auto}footer{color:#9aae90}@media(max-width:720px){.instrument{display:flex;flex-direction:column-reverse;gap:1.2rem;padding:1.5rem 0}.scope{width:95%;max-height:none;aspect-ratio:1}.copy{align-self:stretch}.copy h1 br{display:none}.copy p{max-width:43ch}.bar{font-size:.75rem}.key a{margin:0}}
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+<div class="bar"><span>TL / Graphics instruments</span><span>Unity · plan view</span></div>
+<div class="instrument"><section class="copy"><h1>Shadow <br>Atlas</h1><p>Drag the emitter around the scope. Its cast shadows trace the space my Unity navigation experiment makes walkable.</p><label for="angle">Emitter bearing</label><output id="degrees" for="angle" class="bearing">232°</output><input type="range" id="angle" min="0" max="359" value="232"></section>
+<figure class="scope"><canvas id="art" width="740" height="740" aria-label="Interactive circular scope showing shadows cast by obstacles"></canvas><span class="north">N</span><span class="east">E</span></figure></div><div class="key"><b>Legend</b><span><i></i>Projected shadow</span><span>□ &nbsp;Occluder</span><a href="https://github.com/lassiiter/realtime-shadow-volume-nav-mesh">Unity implementation</a></div>
+</main>
+<footer><span>Tristan Lassiter · Technical Art</span><nav aria-label="Portfolio links"><a href="https://lassiter.artstation.com/">ArtStation</a><a href="https://github.com/lassiiter/">GitHub</a><a href="index.html">Concept gallery</a></nav></footer>
+<script>
+
+const c=document.querySelector("#art"), g=c.getContext("2d"), w=c.width,h=c.height;
+const angle=document.querySelector("#angle"),degrees=document.querySelector("#degrees");
+const blocks=[[260,247,47,75],[438,412,56,40],[389,220,42,28],[190,396,38,36],[355,484,55,33],[460,320,42,58]];
+function paint(){
+ const a=Number(angle.value)*Math.PI/180, lx=w/2+Math.cos(a)*w*.43, ly=h/2+Math.sin(a)*h*.42;
+ degrees.textContent=angle.value+"°";g.fillStyle="#1b302c";g.fillRect(0,0,w,h);
+ g.strokeStyle="#385344";g.lineWidth=1;
+ for(let x=0;x<w;x+=30){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}
+ for(let y=0;y<h;y+=30){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+ for(const [x,y,b,t] of blocks){const pts=[[x,y],[x+b,y],[x+b,y+t],[x,y+t]];
+ for(let i=0;i<4;i++){const p=pts[i],q=pts[(i+1)%4];g.fillStyle="#648c56";g.beginPath();g.moveTo(...p);g.lineTo(...q);g.lineTo(q[0]+(q[0]-lx)*12,q[1]+(q[1]-ly)*12);g.lineTo(p[0]+(p[0]-lx)*12,p[1]+(p[1]-ly)*12);g.fill()}}
+ for(const [x,y,b,t] of blocks){g.fillStyle="#11221e";g.fillRect(x,y,b,t);g.strokeStyle="#cbf584";g.lineWidth=3;g.strokeRect(x,y,b,t)}
+ g.strokeStyle="#aaca985c";g.lineWidth=1;
+ for(let r=54;r<365;r+=54){g.beginPath();g.arc(w/2,h/2,r,0,Math.PI*2);g.stroke()}
+ for(let n=0;n<120;n++){const b=n*Math.PI/60,rad=361,inner=rad-(n%10===0?18:n%5===0?11:5);g.beginPath();g.moveTo(w/2+Math.cos(b)*inner,h/2+Math.sin(b)*inner);g.lineTo(w/2+Math.cos(b)*rad,h/2+Math.sin(b)*rad);g.stroke()}
+ g.strokeStyle="#e3ffbc";g.lineWidth=2;g.beginPath();g.arc(lx,ly,22,0,Math.PI*2);g.stroke();g.fillStyle="#e3ffbc";g.beginPath();g.arc(lx,ly,8,0,Math.PI*2);g.fill();
+}
+function move(e){const r=c.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;angle.value=Math.round((Math.atan2(y/.42,x/.43)*180/Math.PI+360)%360);paint()}
+c.addEventListener("pointerdown",e=>{c.setPointerCapture(e.pointerId);move(e)});c.addEventListener("pointermove",e=>{if(c.hasPointerCapture(e.pointerId))move(e)});angle.addEventListener("input",paint);paint();
+
+</script>
+</body>
+</html>

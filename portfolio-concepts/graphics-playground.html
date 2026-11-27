@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tristan Lassiter’s technical art portfolio, featuring real-time graphics, artist tools, and games.">
+  <title>Tristan Lassiter · Graphics Playground</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #382044;
+      --cream: #fff2d7;
+      --sun: #fbcd7b;
+      --coral: #e66d77;
+      --mint: #bce2d6;
+      --lavender: #dac4f3;
+      --heading: "Archivo Black", "Arial Black", "Arial Bold", system-ui, sans-serif;
+      --body: "Instrument Sans", "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--cream); color: var(--ink); font: 1rem/1.5 var(--body); }
+    h1, h2, h3, p { margin: 0; }
+    a { color: inherit; text-underline-offset: .24em; }
+    img { display: block; max-width: 100%; }
+    :focus-visible { outline: 3px solid #4f24ad; outline-offset: 4px; }
+    .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 5; padding: .6rem; background: white; transform: translateY(-150%); }
+    .skip-link:focus { transform: none; }
+    .container { width: min(90%, 1280px); margin-inline: auto; }
+
+    .topbar { position: relative; z-index: 1; background: var(--sun); border-bottom: 2px solid var(--ink); }
+    .topbar-inner { min-height: 3.7rem; display: flex; gap: .6rem 1.5rem; align-items: center; justify-content: space-between; }
+    .wordmark { display: flex; align-items: center; gap: .55rem; font-family: var(--heading); font-weight: 900; text-decoration: none; text-transform: uppercase; letter-spacing: -.04em; }
+    .mark { display: grid; place-items: center; flex-shrink: 0; width: 1.85rem; height: 1.85rem; background: var(--coral); border: 2px solid var(--ink); box-shadow: 2px 2px var(--ink); transform: rotate(-8deg); font-size: 1.05rem; }
+    .topbar nav, footer nav { display: flex; flex-wrap: wrap; gap: .5rem 1.65rem; }
+    .topbar nav a { font-weight: 750; text-decoration: none; }
+    .topbar nav a:hover { text-decoration: underline; }
+
+    .hero { position: relative; isolation: isolate; display: grid; align-content: start; justify-items: center; overflow: hidden; background: var(--sun); min-height: 24rem; min-height: max(24rem, 34vw); text-align: center; }
+    .hero-art { position: absolute; z-index: -1; inset: auto 0 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+    .hero-copy { width: min(49%, 690px); padding-top: clamp(1.1rem, 2.5vw, 2.7rem); padding-bottom: 1.1rem; }
+    .hero-role { font-size: clamp(.8rem, 1.12vw, 1rem); font-weight: 850; letter-spacing: .14em; text-transform: uppercase; margin-bottom: .48rem; }
+    h1 { font: 950 clamp(2rem, 4.55vw, 5.1rem)/.91 var(--heading); text-transform: uppercase; letter-spacing: -.065em; color: var(--coral); -webkit-text-stroke: 1.5px var(--ink); text-shadow: 3px 4px var(--ink); }
+    h1 span { display: block; }
+    .hero-caption { font-size: clamp(.9rem, 1.32vw, 1.18rem); font-weight: 800; margin: .8rem 0 .87rem; text-wrap: balance; }
+    .button { display: inline-block; padding: .49rem 1.45rem; background: var(--coral); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px var(--ink); font-weight: 900; text-decoration: none; text-transform: uppercase; letter-spacing: .025em; transition: transform .15s, box-shadow .15s, background .15s; }
+    .button:hover { background: #fc938d; transform: translate(-1px, -2px); box-shadow: 4px 5px var(--ink); }
+
+    .work { padding-block: clamp(2rem, 4.5vw, 4rem) clamp(2.5rem, 5vw, 5rem); border-top: 2px solid var(--ink); }
+    .work-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1.25rem; }
+    h2 { font: 950 clamp(1.85rem, 3.8vw, 3.6rem)/.98 var(--heading); text-transform: uppercase; letter-spacing: -.065em; }
+    .work-heading a { font-weight: 800; flex-shrink: 0; }
+    .projects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.9rem, 2.2vw, 2rem); }
+    .project { background: #fffaec; border: 2px solid var(--ink); box-shadow: 5px 5px var(--ink); display: flex; flex-direction: column; }
+    .project img { width: 100%; height: auto; aspect-ratio: 1.55; object-fit: cover; background: var(--paper); border-bottom: 2px solid var(--ink); }
+    .project-copy { padding: 1rem 1.05rem 1.15rem; flex: 1; display: flex; flex-direction: column; }
+    .project-tag { font-size: .82rem; font-weight: 850; letter-spacing: .04em; text-transform: uppercase; margin-bottom: .35rem; }
+    h3 { font-size: clamp(1.25rem, 1.9vw, 1.8rem); line-height: 1.12; letter-spacing: -.036em; }
+    .project-copy > p:not(.project-tag) { margin: .6rem 0 1rem; }
+    .project a { align-self: start; font-weight: 800; margin-top: auto; }
+
+    .about { border-block: 2px solid var(--ink); background: var(--lavender); padding-block: clamp(2rem, 4.5vw, 4.3rem); }
+    .about-inner { display: grid; grid-template-columns: .8fr 1.2fr; gap: 1.1rem 4vw; align-items: start; }
+    .about p { max-width: 62ch; font-size: 1.11rem; }
+    .about p + p { margin-top: .8rem; }
+    footer { background: var(--mint); padding: 1.15rem 0; font-size: .94rem; }
+    .footer-inner { display: flex; gap: .7rem 1.6rem; justify-content: space-between; flex-wrap: wrap; }
+
+    @media (max-width: 980px) {
+      .hero-art { object-fit: contain; height: auto; }
+      .hero { min-height: max(21rem, 42vw); }
+      .hero-copy { width: min(57%, 620px); }
+    }
+
+    @media (max-width: 660px) {
+      .topbar-inner { min-height: 3.5rem; }
+      .topbar-inner.container { width: 93%; gap: .5rem; }
+      .wordmark { font-size: .82rem; }
+      .topbar nav { font-size: .85rem; gap: .55rem; }
+      .hero { min-height: 0; display: flex; flex-direction: column; align-items: center; }
+      .hero-art { position: static; width: 100%; order: 2; margin-top: .6rem; mask-image: linear-gradient(transparent, #000 9%); }
+      .hero-copy { width: 95%; padding: 1.4rem 0 0; }
+      h1 { font-size: clamp(2.7rem, 9vw, 4.15rem); }
+      .hero-caption { margin: .75rem 0 .7rem; }
+      .projects, .about-inner { grid-template-columns: 1fr; }
+      .project img { aspect-ratio: 1.75; }
+      .work-heading { flex-wrap: wrap; }
+      .work-heading a { font-size: .95rem; }
+    }
+
+    @media (max-width: 360px) {
+      .topbar nav a:last-child { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .button { transition: none; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="wordmark" href="#top"><span class="mark" aria-hidden="true">✦</span> Tristan Lassiter</a>
+      <nav aria-label="Portfolio">
+        <a href="#work">Work</a>
+        <a href="#about">About</a>
+        <a href="https://github.com/lassiiter">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <section class="hero" aria-labelledby="hero-title">
+      <img class="hero-art" src="playground/hero.webp" width="2000" height="667" alt="" fetchpriority="high">
+      <div class="hero-copy">
+        <p class="hero-role">Staff Technical Artist</p>
+        <h1 id="hero-title"><span>Graphics</span><span>Playground</span></h1>
+        <p class="hero-caption">Real-time graphics, artist tools &amp; games</p>
+        <a class="button" href="#work">Explore the work</a>
+      </div>
+    </section>
+
+    <section id="work" class="work" aria-labelledby="work-title">
+      <div class="container">
+        <div class="work-heading">
+          <h2 id="work-title">Selected work</h2>
+          <a href="https://github.com/lassiiter?tab=repositories">More projects on GitHub</a>
+        </div>
+        <div class="projects">
+          <article class="project" style="--paper: #d2b4e9">
+            <img src="playground/geometry.webp" alt="" width="650" height="650">
+            <div class="project-copy">
+              <p class="project-tag">Blender · Unreal Engine</p>
+              <h3>Geometry Nodes Bridge</h3>
+              <p>Preview and bake procedural Blender assets inside Unreal Editor.</p>
+              <a href="https://github.com/lassiiter/blender-geometry-nodes-to-unreal">View the bridge</a>
+            </div>
+          </article>
+          <article class="project" style="--paper: #e98697">
+            <img src="playground/shadle.webp" alt="" width="650" height="650">
+            <div class="project-copy">
+              <p class="project-tag">GLSL · Browser game</p>
+              <h3>Shadle</h3>
+              <p>A daily GLSL shader challenge you can play in your browser.</p>
+              <a href="https://lassiiter.github.io/shadle/">Play Shadle</a>
+            </div>
+          </article>
+          <article class="project" style="--paper: #95cfc6">
+            <img src="playground/shadow.webp" alt="" width="650" height="650">
+            <div class="project-copy">
+              <p class="project-tag">Unity · C#</p>
+              <h3>Shadow Volume NavMesh</h3>
+              <p>Build a navigation mesh from shadows that update as lights and objects move.</p>
+              <a href="https://github.com/lassiiter/realtime-shadow-volume-nav-mesh">View the Unity project</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="about" aria-labelledby="about-title">
+      <div class="container about-inner">
+        <h2 id="about-title">About Tristan</h2>
+        <div>
+          <p>I build graphics tools for real-time games and VR. My work spans rendering performance, USD asset pipelines, and material systems.</p>
+          <p>At Meta Reality Labs, I led technical art for five Quest homes shipped for Meta Connect 2025. I also build open-source tools and graphics experiments.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <strong>Tristan Lassiter · Technical Art</strong>
+      <nav aria-label="More">
+        <a href="https://lassiter.artstation.com/">ArtStation</a>
+        <a href="https://www.linkedin.com/in/tristan-lassiter">LinkedIn</a>
+        <a href="index.html">Concept gallery</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

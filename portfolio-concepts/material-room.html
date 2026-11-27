@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Material Room — Tristan Lassiter</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:normal}body{margin:0;font:1rem/1.5 "Segoe UI",Arial,sans-serif}h1,h2,h3,p,figure,dl,dd{margin:0}h1,h2,h3{line-height:1.02}button,input,select{font:inherit;color:inherit;max-width:100%}button,summary{cursor:pointer}a{color:inherit;text-underline-offset:.2em}a:hover{text-decoration-thickness:2px}:focus-visible{outline:3px solid var(--focus,#fd774a);outline-offset:3px}canvas,img{display:block;max-width:100%}main,section,article,div,figure{min-width:0}.skip{position:fixed;z-index:20;top:.25rem;left:.25rem;transform:translateY(-200%);background:white;color:black;padding:.5rem}.skip:focus{transform:none}footer{display:flex;justify-content:space-between;gap:.9rem 2rem;flex-wrap:wrap;padding:1.2rem max(4vw,1rem);font-size:.9rem}footer nav{display:flex;gap:1rem;flex-wrap:wrap}button{touch-action:manipulation}ul{padding:0;list-style:none}input[type=range]{cursor:pointer}noscript{display:block} @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+body{background:#f4c2af;color:#432823;--focus:#632c72}main{padding:1.5rem 4vw 0}.signature{text-align:center;font:italic 1.05rem Georgia,serif}.runway{position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(420px,66vw,740px)}.runway h1{z-index:-1;position:absolute;top:7%;font:italic normal clamp(4rem,11.5vw,13rem)/.9 Georgia,serif;letter-spacing:-.105em;white-space:nowrap}.runway canvas{width:min(71vw,730px);height:auto;filter:drop-shadow(1.3rem 2.7rem 1.2rem #7f382e55);transform:rotate(-18deg);margin-top:5rem}.samplecode{position:absolute;right:0;top:50%;writing-mode:vertical-rl;font:.85rem Consolas,monospace;letter-spacing:.12em}.dock{border-top:1px solid #643b32;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:2rem;align-items:start;padding:1.3rem 0 2rem}.dock h2{font:italic normal 1.6rem Georgia,serif;margin-bottom:.5rem}.dock p{max-width:39ch}.finishes{display:flex;gap:1rem}.finishes button{border:none;background:none;padding:.2rem;font-size:.85rem}.finishes button:before{content:"";display:block;width:2.1rem;height:2.1rem;margin:0 auto .35rem;border-radius:50%;background:radial-gradient(circle at 33% 24%,#fff8,transparent 40%),var(--chip)}.finishes button[aria-pressed=true]:before{outline:1px solid;outline-offset:3px}input{display:block;accent-color:#572c30;margin:1rem 0}footer{border-top:1px solid #ab8073;font-family:Georgia,serif}@media(max-width:690px){.runway{height:390px}.runway h1{font-size:13vw}.runway canvas{width:88vw}.dock{grid-template-columns:1fr 1fr}.dock>div:first-child{grid-column:1/-1}.finishes{gap:.3rem}.samplecode{display:none}}
+
+.runway{overflow:clip}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+<div class="signature">Tristan Lassiter &nbsp; / &nbsp; Look development</div><section class="runway"><h1>Material Room</h1><canvas id="art" width="620" height="530" aria-label="Sculptural fluted material sample under adjustable light"></canvas><span class="samplecode">Material study · OpenGL</span></section><section class="dock"><div><h2>Surface study</h2><p>A fluted sample catches the light on each ridge. Explore a finish, then inspect my <a href="https://github.com/lassiiter/opengl-rasterizer">OpenGL renderer</a>.</p></div><div><h2>Finish</h2><div class="finishes"><button data-color="0" aria-pressed="true" style="--chip:#a15330">Copper</button><button data-color="1" aria-pressed="false" style="--chip:#428f79">Jade</button><button data-color="2" aria-pressed="false" style="--chip:#cbb9ce">Pearl</button></div></div><div><h2><label for="light">Light rotation</label></h2><input id="light" type="range" min="-140" max="140" value="-35"></div></section>
+</main>
+<footer><span>Tristan Lassiter · Technical Art</span><nav aria-label="Portfolio links"><a href="https://lassiter.artstation.com/">ArtStation</a><a href="https://github.com/lassiiter/">GitHub</a><a href="index.html">Concept gallery</a></nav></footer>
+<script>
+const c=document.querySelector("#art"),g=c.getContext("2d"),w=c.width,h=c.height,light=document.querySelector("#light");
+const colors=[[204,112,67],[72,155,128],[201,185,205]];let finish=0;
+function render(){const image=g.createImageData(w,h),a=light.value*Math.PI/180,col=colors[finish];
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=(x-w*.5)/w*2.35,v=(y-h*.5)/h*2.6,r=Math.hypot(u,v),t=Math.atan2(v,u),wave=7*t+.35,center=.68+.07*Math.cos(wave),tube=.28+.035*Math.sin(3*t),s=(r-center)/tube;if(Math.abs(s)>1)continue;
+const z=Math.sqrt(1-s*s),ridge=Math.cos(t*87+z*3.4)*.34,dx=s*Math.cos(t)-ridge*Math.sin(t),dy=s*Math.sin(t)+ridge*Math.cos(t),shine=Math.max(0,dx*Math.sin(a)*.65-dy*.52+z*.76),band=Math.pow(Math.max(0,1-Math.abs(dx*.55+dy*.3+z*.48-.35)*4),4),i=(y*w+x)*4;
+for(let k=0;k<3;k++)image.data[i+k]=col[k]*(.22+.73*shine)+125*band+Math.pow(shine,14)*70;image.data[i+3]=255}
+g.putImageData(image,0,0)}
+document.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{finish=Number(b.dataset.color);document.querySelectorAll("[data-color]").forEach(other=>other.setAttribute("aria-pressed",String(other===b)));render()});let frame;light.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(render)};render();
+</script>
+</body>
+</html>

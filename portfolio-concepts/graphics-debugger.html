@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive ASCII graphics debugger and technical art portfolio by Tristan Lassiter.">
+  <title>Graphics Debugger / Tristan Lassiter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #171a18;
+      --ink: #f3eddb;
+      --muted: #bdc3b4;
+      --line: #50584b;
+      --panel: #222720;
+      --screen: #111610;
+      --accent: #f5ad72;
+      --green: #c8ef8d;
+      --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.55 var(--mono); }
+    h1, h2, h3, p, pre, ul { margin: 0; }
+    a { color: inherit; text-underline-offset: .22em; }
+    a:hover { color: var(--green); }
+    button, input { color: inherit; font: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    .wrap { width: min(92%, 1330px); margin-inline: auto; }
+    .skip { position: fixed; z-index: 4; top: .5rem; left: .5rem; transform: translateY(-150%); padding: .6rem; background: var(--accent); color: var(--bg); }
+    .skip:focus { transform: none; }
+
+    .mast { border-bottom: 1px solid var(--line); }
+    .mast-inner, .footer-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.4rem; }
+    .mast-inner { min-height: 3.6rem; padding: .5rem 0; }
+    .identity { color: var(--accent); text-decoration: none; font-weight: bold; }
+    nav { display: flex; flex-wrap: wrap; gap: .45rem 1.4rem; font-size: .9rem; }
+    nav a { text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    .intro { padding: clamp(1.55rem, 4vw, 3rem) 0 1.4rem; display: flex; align-items: end; justify-content: space-between; gap: .75rem 2rem; }
+    h1 { font-size: clamp(2.5rem, 5.35vw, 5.7rem); line-height: .94; letter-spacing: -.095em; }
+    .intro p { max-width: 33ch; margin-bottom: .12rem; color: var(--muted); }
+
+    .debugger { border: 1px solid var(--line); box-shadow: 4px 4px #0b0f0a; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: .4rem .9rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: var(--panel); padding: .5rem .65rem; }
+    .toolbar > span { padding: 0 .25rem; color: var(--muted); font-size: .88rem; }
+    .passes { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .passes button { border: 1px solid transparent; background: transparent; padding: .3rem .65rem; font-size: .9rem; }
+    .passes button:hover { border-color: var(--line); }
+    .passes button[aria-pressed="true"] { background: var(--accent); color: #21180f; border-color: var(--accent); font-weight: bold; }
+
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 29%); }
+    .view { background: var(--screen); display: flex; flex-direction: column; min-width: 0; }
+    .view-header { padding: .6rem .85rem .2rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem .9rem; color: var(--muted); font-size: .84rem; }
+    #pass-name { color: var(--accent); }
+    .stage { container-type: inline-size; display: grid; justify-content: center; align-items: center; flex: 1; min-height: 100px; padding: .7rem 0; }
+    #scene { width: max-content; color: #828d77; font: bold clamp(4px, 2.04cqw, 16px)/1 var(--mono); font-variant-ligatures: none; cursor: crosshair; touch-action: pan-y; user-select: none; }
+    .viewport-footer { padding: .45rem .85rem; background: #191f16; border-top: 1px solid #35412f; display: flex; gap: .25rem 1rem; justify-content: space-between; flex-wrap: wrap; color: var(--muted); font-size: .84rem; }
+    .dim { color: #64705d; }
+    .wall { color: #87917e; }
+    .wall-edge { color: #e3e2c4; }
+    .light { color: #ffcd83; }
+    .lit-low { color: #9b865f; }
+    .lit-mid { color: #d3b477; }
+    .lit-high { color: #ffdf9b; }
+    .depth-low { color: #829897; }
+    .depth-mid { color: #91c9c9; }
+    .depth-high { color: #c4eff2; }
+    .shadow { color: #ea9b79; }
+    .mesh-surface { color: #7aa77c; }
+    .mesh-edge { color: #b9f1a4; }
+
+    .inspector { border-left: 1px solid var(--line); min-width: 0; }
+    .inspect-block { padding: 1.05rem; }
+    .inspect-block + .inspect-block { border-top: 1px solid var(--line); }
+    .inspect-block h2 { font-size: 1rem; margin-bottom: .55rem; }
+    .inspect-block p, .legend li { color: var(--muted); font-size: .88rem; }
+    .slider { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) 2ch; align-items: center; gap: .55rem; margin-block: .57rem; }
+    .slider input { margin: 0; width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .slider output { text-align: right; color: var(--accent); }
+    .reset { padding: .27rem .55rem; margin-top: .45rem; border: 1px solid var(--line); background: none; font-size: .85rem; }
+    .reset:hover { border-color: var(--accent); color: var(--accent); }
+    .legend { list-style: none; padding: 0; display: grid; gap: .22rem; margin-top: .75rem; }
+    .legend li { display: grid; grid-template-columns: 3ch 1fr; gap: .55rem; align-items: baseline; }
+    .legend code { font: bold .92rem var(--mono); }
+    noscript p { padding: .6rem .85rem; color: var(--accent); }
+
+    .project { padding: clamp(2rem, 6vw, 5.5rem) 0; display: grid; grid-template-columns: .95fr 1.05fr; gap: 1rem 4vw; }
+    .project h2 { font-size: clamp(1.65rem, 3.5vw, 3.3rem); letter-spacing: -.08em; line-height: 1.05; }
+    .project p { max-width: 62ch; margin-bottom: .95rem; color: var(--muted); }
+    .project a { color: var(--accent); font-weight: bold; }
+    .related { border-top: 1px solid var(--line); padding: 1.05rem 0 2rem; display: flex; align-items: baseline; flex-wrap: wrap; gap: .55rem 1.2rem; }
+    .related h2 { font-size: .94rem; }
+    .related a { font-size: .9rem; color: var(--muted); }
+    footer { border-top: 1px solid var(--line); padding: 1rem 0 1.4rem; font-size: .9rem; color: var(--muted); }
+
+    @media (max-width: 800px) {
+      .intro { align-items: start; flex-direction: column; }
+      .workspace { grid-template-columns: 1fr; }
+      .inspector { display: grid; grid-template-columns: 1fr 1fr; border: 0; border-top: 1px solid var(--line); }
+      .inspect-block + .inspect-block { border-top: 0; border-left: 1px solid var(--line); }
+      .project { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .mast-inner, nav { column-gap: .85rem; }
+      .toolbar { padding-inline: .35rem; }
+      .passes { gap: .2rem; }
+      .passes button { padding-inline: .37rem; }
+      .inspector { grid-template-columns: 1fr; }
+      .inspect-block + .inspect-block { border-left: 0; border-top: 1px solid var(--line); }
+      .inspect-block { padding: .85rem; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="identity" href="#top">Tristan Lassiter</a>
+      <nav aria-label="Portfolio"><a href="#project">Project</a><a href="https://github.com/lassiiter">GitHub</a><a href="index.html">Concept gallery</a></nav>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <header class="intro">
+      <h1>Graphics Debugger</h1>
+      <p>Move the light to see how changing shadows change where a character can walk.</p>
+    </header>
+
+    <section class="debugger" aria-label="Interactive shadow navigation debugger">
+      <div class="toolbar">
+        <span>Render pass</span>
+        <div class="passes" role="group" aria-label="Render pass">
+          <button type="button" data-pass="lit" aria-pressed="false">Lit</button>
+          <button type="button" data-pass="depth" aria-pressed="false">Depth</button>
+          <button type="button" data-pass="shadows" aria-pressed="false">Shadows</button>
+          <button type="button" data-pass="navmesh" aria-pressed="true">NavMesh</button>
+        </div>
+      </div>
+      <div class="workspace">
+        <div class="view">
+          <div class="view-header"><span>Shadow Volume NavMesh / plan view</span><span id="pass-name">NavMesh</span></div>
+          <div class="stage">
+            <pre id="scene" aria-hidden="true"></pre>
+          </div>
+          <div class="viewport-footer"><span id="coverage"></span><span id="metric"></span></div>
+          <noscript><p>Enable JavaScript to use the debugger.</p></noscript>
+        </div>
+        <aside class="inspector" aria-label="Debugger inspector">
+          <section class="inspect-block">
+            <h2>Point light</h2>
+            <p>Point or drag in the view, or adjust the axes below.</p>
+            <div class="slider"><label for="light-x">X</label><input id="light-x" type="range" min="1" max="62" value="12" aria-label="Light X position"><output id="light-x-value" for="light-x">12</output></div>
+            <div class="slider"><label for="light-y">Y</label><input id="light-y" type="range" min="1" max="26" value="7" aria-label="Light Y position"><output id="light-y-value" for="light-y">7</output></div>
+            <button type="button" class="reset">Reset position</button>
+          </section>
+          <section class="inspect-block">
+            <h2 id="legend-title">NavMesh</h2>
+            <p id="pass-description">Shadowed floor is walkable. Lines mark the edges of the generated triangles.</p>
+            <ul class="legend" id="legend"></ul>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section class="project" id="project">
+      <h2>Real-Time Shadow<br>Volume NavMesh</h2>
+      <div>
+        <p>I built a Unity experiment that generates a navigation mesh from shadowed areas and updates it when lights or occluders move. This browser study illustrates that idea with a 2D scene and a triangulated floor grid.</p>
+        <a href="https://github.com/lassiiter/realtime-shadow-volume-nav-mesh">View the Unity project</a>
+      </div>
+    </section>
+    <section class="related" aria-label="Related work">
+      <h2>Related work</h2>
+      <a href="https://github.com/lassiiter/opengl-rasterizer">OpenGL Rasterizer</a>
+      <a href="https://github.com/lassiiter/blender-geometry-nodes-to-unreal">Geometry Nodes Bridge</a>
+      <a href="https://lassiiter.github.io/shadle/">Shadle</a>
+    </section>
+  </main>
+  <footer><div class="wrap footer-inner"><span>Tristan Lassiter / Technical Art</span><nav aria-label="More"><a href="https://lassiter.artstation.com/">ArtStation</a><a href="https://www.linkedin.com/in/tristan-lassiter">LinkedIn</a></nav></div></footer>
+<script>
+const width = 64;
+const height = 28;
+const start = { x: 12, y: 7 };
+const light = { ...start };
+const blocks = [
+  { x: 23, y: 5, w: 7, h: 5 },
+  { x: 14, y: 14, w: 7, h: 4 },
+  { x: 32, y: 12, w: 8, h: 5 },
+  { x: 44, y: 5, w: 5, h: 5 },
+  { x: 49, y: 17, w: 9, h: 6 },
+  { x: 29, y: 22, w: 5, h: 3 },
+];
+const ramps = {
+  lit: " .,:;oxO#@",
+  depth: ".:;irsXA#@",
+};
+const passes = {
+  lit: {
+    title: "Lit",
+    description: "Brighter characters mark stronger illumination. Light falls off with distance and obstacles block it.",
+    legend: [["*", "Point light", "light"], ["O", "Direct light", "lit-high"], [".", "Shadow or distant floor", "dim"], ["#", "Obstacle edge", "wall-edge"]],
+  },
+  depth: {
+    title: "Depth",
+    description: "Distance from the point light, regardless of which cells it can reach.",
+    legend: [["*", "Point light", "light"], [".", "Near the light", "depth-low"], ["@", "Far from the light", "depth-high"], ["#", "Obstacle edge", "wall-edge"]],
+  },
+  shadows: {
+    title: "Shadows",
+    description: "A floor cell is shadowed when an obstacle interrupts the ray from the light.",
+    legend: [["*", "Point light", "light"], ["%", "Occluded floor", "shadow"], [".", "Visible floor", "dim"], ["#", "Obstacle edge", "wall-edge"]],
+  },
+  navmesh: {
+    title: "NavMesh",
+    description: "Shadowed floor is walkable. Lines mark the edges of the generated triangles.",
+    legend: [["*", "Point light", "light"], ["+", "Triangle edge", "mesh-edge"], [":", "Walkable interior", "mesh-surface"], [".", "Lit floor", "dim"], ["#", "Obstacle edge", "wall-edge"]],
+  },
+};
+
+const scene = document.querySelector("#scene");
+const buttons = [...document.querySelectorAll("[data-pass]")];
+const axes = {
+  x: document.querySelector("#light-x"),
+  y: document.querySelector("#light-y"),
+};
+const outputs = {
+  x: document.querySelector("#light-x-value"),
+  y: document.querySelector("#light-y-value"),
+};
+let pass = "navmesh";
+let analysis;
+
+const floor = [];
+const walls = new Map();
+const cellIndex = (x, y) => y * width + x;
+for (let y = 1; y < height - 1; y++) {
+  for (let x = 1; x < width - 1; x++) {
+    const block = blocks.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+    const index = cellIndex(x, y);
+    if (block) {
+      const edge = x === block.x || x === block.x + block.w - 1 || y === block.y || y === block.y + block.h - 1;
+      walls.set(index, edge ? ["#", "wall-edge"] : ["=", "wall"]);
+    } else {
+      floor.push({ x, y, index });
+    }
+  }
+}
+
+function blocked(x, y) {
+  const dx = x - light.x;
+  const dy = y - light.y;
+  return blocks.some(b => {
+    const left = b.x - .5;
+    const right = b.x + b.w - .5;
+    const top = b.y - .5;
+    const bottom = b.y + b.h - .5;
+    if ((!dx && (light.x < left || light.x > right)) || (!dy && (light.y < top || light.y > bottom))) return false;
+    const tx = dx ? [(left - light.x) / dx, (right - light.x) / dx] : [-Infinity, Infinity];
+    const ty = dy ? [(top - light.y) / dy, (bottom - light.y) / dy] : [-Infinity, Infinity];
+    const enter = Math.max(0, Math.min(...tx), Math.min(...ty));
+    const leave = Math.min(1, Math.max(...tx), Math.max(...ty));
+    return enter < leave;
+  });
+}
+
+function triangulate(shadows) {
+  const mesh = new Map();
+  let triangles = 0;
+  const available = (x, y) => shadows.has(cellIndex(x, y)) && !mesh.has(cellIndex(x, y));
+
+  for (const { x, y, index } of floor) {
+    if (!shadows.has(index) || mesh.has(index)) continue;
+    let columns = 1;
+    let rows = 1;
+    while (columns < 9 && (x + columns) % 9 && available(x + columns, y)) columns++;
+    while (rows < 5 && (y + rows) % 5 && Array.from({ length: columns }, (_, offset) => available(x + offset, y + rows)).every(Boolean)) rows++;
+
+    for (let dy = 0; dy < rows; dy++) {
+      for (let dx = 0; dx < columns; dx++) {
+        const boundary = dx === 0 || dx === columns - 1 || dy === 0 || dy === rows - 1;
+        const diagonal = rows > 2 && columns > 2 && dx === Math.round(dy * (columns - 1) / (rows - 1));
+        const corner = (dx === 0 || dx === columns - 1) && (dy === 0 || dy === rows - 1);
+        const glyph = corner ? "+" : diagonal ? "\\" : boundary ? (dy === 0 || dy === rows - 1 ? "-" : "|") : ":";
+        mesh.set(cellIndex(x + dx, y + dy), [glyph, boundary || diagonal ? "mesh-edge" : "mesh-surface"]);
+      }
+    }
+    triangles += 2;
+  }
+  return { mesh, triangles };
+}
+
+function analyze() {
+  const shadows = new Set();
+  const distances = new Map();
+  for (const { x, y, index } of floor) {
+    distances.set(index, Math.hypot(x - light.x, (y - light.y) * 1.65));
+    if (blocked(x, y)) shadows.add(index);
+  }
+  return { shadows, distances, ...triangulate(shadows) };
+}
+
+function shade(x, y) {
+  const index = cellIndex(x, y);
+  const vertical = x === 0 || x === width - 1;
+  const horizontal = y === 0 || y === height - 1;
+  if (vertical || horizontal) return [vertical && horizontal ? "+" : vertical ? "|" : "-", "dim"];
+  if (x === light.x && y === light.y) return ["*", "light"];
+  if (walls.has(index)) return walls.get(index);
+
+  const { shadows, distances, mesh } = analysis;
+  const dim = [x % 4 === 0 && y % 2 === 0 ? "." : " ", "dim"];
+  switch (pass) {
+    case "depth": {
+      const level = Math.min(1, distances.get(index) / 68);
+      return [ramps.depth[Math.round(level * 9)], level > .64 ? "depth-high" : level > .28 ? "depth-mid" : "depth-low"];
+    }
+    case "lit": {
+      if (shadows.has(index)) return dim;
+      const level = 1 / (1 + (distances.get(index) / 17) ** 1.35);
+      return [ramps.lit[Math.round(level * 9)], level > .59 ? "lit-high" : level > .34 ? "lit-mid" : "lit-low"];
+    }
+    case "shadows":
+      return shadows.has(index) ? [(x + y) % 4 ? "%" : ":", "shadow"] : dim;
+    default:
+      return mesh.get(index) ?? dim;
+  }
+}
+
+function paint() {
+  const rows = [];
+  for (let y = 0; y < height; y++) {
+    let row = "";
+    let previous = "";
+    for (let x = 0; x < width; x++) {
+      const [glyph, color] = shade(x, y);
+      if (color !== previous) {
+        if (previous) row += "</span>";
+        row += '<span class="' + color + '">';
+        previous = color;
+      }
+      row += glyph;
+    }
+    rows.push(row + "</span>");
+  }
+  scene.innerHTML = rows.join("\n");
+
+  const percent = Math.round(analysis.shadows.size / floor.length * 100);
+  document.querySelector("#coverage").textContent = pass === "navmesh"
+    ? "Walkable floor: " + percent + "%"
+    : "Shadowed floor: " + percent + "%";
+  document.querySelector("#metric").textContent = pass === "navmesh"
+    ? analysis.triangles + " triangles"
+    : "Light: [" + light.x + ", " + light.y + "]";
+}
+
+function selectPass(next) {
+  pass = next;
+  const details = passes[pass];
+  buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.pass === pass)));
+  document.querySelector("#pass-name").textContent = details.title;
+  document.querySelector("#legend-title").textContent = details.title;
+  document.querySelector("#pass-description").textContent = details.description;
+  document.querySelector("#legend").replaceChildren(...details.legend.map(([symbol, label, color]) => {
+    const item = document.createElement("li");
+    const swatch = document.createElement("code");
+    swatch.className = color;
+    swatch.textContent = symbol;
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    item.append(swatch, caption);
+    return item;
+  }));
+  paint();
+}
+
+function moveLight(x, y) {
+  let nearest;
+  let minDistance = Infinity;
+  for (const cell of floor) {
+    const distance = (cell.x - x) ** 2 + (cell.y - y) ** 2;
+    if (distance < minDistance) {
+      minDistance = distance;
+      nearest = cell;
+    }
+  }
+  const changed = light.x !== nearest.x || light.y !== nearest.y;
+  light.x = nearest.x;
+  light.y = nearest.y;
+  for (const axis of ["x", "y"]) {
+    axes[axis].value = light[axis];
+    outputs[axis].value = light[axis];
+  }
+  if (changed) {
+    analysis = analyze();
+    paint();
+  }
+}
+
+function moveFromPointer(event) {
+  const bounds = scene.getBoundingClientRect();
+  moveLight(Math.floor((event.clientX - bounds.left) / bounds.width * width), Math.floor((event.clientY - bounds.top) / bounds.height * height));
+}
+
+scene.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  scene.setPointerCapture(event.pointerId);
+  moveFromPointer(event);
+});
+scene.addEventListener("pointermove", event => {
+  if (scene.hasPointerCapture(event.pointerId)) moveFromPointer(event);
+});
+for (const axis of ["x", "y"]) {
+  axes[axis].addEventListener("input", () => {
+    const position = { x: Number(axes.x.value), y: Number(axes.y.value) };
+    const direction = Math.sign(position[axis] - light[axis]);
+    while (walls.has(cellIndex(position.x, position.y))) position[axis] += direction;
+    moveLight(position.x, position.y);
+  });
+}
+document.querySelector(".reset").addEventListener("click", () => moveLight(start.x, start.y));
+buttons.forEach(button => button.addEventListener("click", () => selectPass(button.dataset.pass)));
+
+analysis = analyze();
+selectPass(pass);
+</script>
+</body>
+</html>
