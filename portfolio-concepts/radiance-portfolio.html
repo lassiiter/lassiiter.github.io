@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Tristan Lassiter’s technical art portfolio. Light and shadow across the page are rendered using Radiance Cascades.">
   <title>Tristan Lassiter / Radiance Cascades</title>
-  <link rel="stylesheet" href="radiance-portfolio.css">
+  <link rel="stylesheet" href="radiance-portfolio.css?v=color-studies">
   <script src="light-studies.js" defer></script>
-  <script src="radiance-portfolio.js" defer></script>
+  <script src="radiance-color-studies.js" defer></script>
+  <script src="radiance-flock.js?v=schooling" defer></script>
+  <script src="radiance-portfolio.js?v=shorter-boid-light" defer></script>
 </head>
 <body id="top">
-  <canvas id="radiance-page" aria-hidden="true" hidden></canvas>
+  <div id="radiance-world" aria-hidden="true"><canvas id="radiance-page" hidden></canvas></div>
   <div class="probe-seam" id="probe-seam" aria-hidden="true" hidden><span>‹ ›</span></div>
   <a class="skip" href="#main">Skip to content</a>
   <header class="wrap mast">
@@ -31,7 +33,7 @@
         </div>
       </div>
       <div class="optics-hero">
-        <div class="optics-stage">
+        <div class="optics-stage" data-beam-sweep="0.075">
           <span class="optics-name" aria-hidden="true">tristan</span>
           <span class="optics-drag" aria-hidden="true">Drag to aim</span>
         </div>
@@ -49,7 +51,8 @@
               <label>Beam angle <input id="beam-angle" type="range" min="-100" max="100" value="0"></label>
               <label>Glass angle <input id="glass-angle" type="range" min="-100" max="100" value="0"></label>
               <label>Fog density <input id="fog-density" type="range" min="0" max="100" value="64"></label>
-              <button type="button" id="shutter" aria-pressed="true">Shutter</button>
+              <button type="button" id="shutter" aria-pressed="false">Shutter</button>
+              <button type="button" id="flock-toggle" aria-pressed="true">Flock lights</button>
             </div>
           </details>
         </div>
@@ -66,20 +69,50 @@
           <h3><span data-light-text="cyan" tabindex="0">Quest home environments</span></h3>
           <p>I led technical art for five Quest homes shipped for Meta Connect 2025, working across USD assets, materials, and rendering performance on standalone headsets.</p>
           <details><summary>My contribution</summary><p>I built USD asset and material workflows and profiled rendering performance on standalone headsets.</p></details>
+          <div class="quest-gallery">
+            <figure class="project-still gallery-lead">
+              <img src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef in the Oceanarium Quest environment.">
+              <figcaption>Oceanarium</figcaption>
+            </figure>
+            <figure class="project-still">
+              <img src="radiance/quest-loft.webp" width="720" height="405" loading="lazy" decoding="async" alt="An open-air living space with a curved blue sofa and a sculpted stone wall.">
+              <figcaption>Loft</figcaption>
+            </figure>
+            <figure class="project-still">
+              <img src="radiance/quest-cascadia.webp" width="720" height="405" loading="lazy" decoding="async" alt="A pale terrace and circular seating area overlook green cliffs and waterfalls.">
+              <figcaption>Cascadia</figcaption>
+            </figure>
+            <figure class="project-still">
+              <img src="radiance/quest-futurescape.webp" width="720" height="405" loading="lazy" decoding="async" alt="A curved blue-lit walkway leads through an interior with a round skylight.">
+              <figcaption>Futurescape</figcaption>
+            </figure>
+          </div>
         </article>
-        <article class="project">
+        <article class="project project-with-still">
           <i class="row-edge" data-baffle aria-hidden="true"></i>
-          <p class="role-name">Blender / Unreal Engine</p>
-          <h3><span data-light-text="peach" tabindex="0">Geometry Nodes Bridge</span></h3>
-          <p>Preview and bake procedural Blender assets inside Unreal Editor through a shared Blender worker.</p>
-          <a href="https://github.com/lassiiter/blender-geometry-nodes-to-unreal">View the source</a>
+          <div>
+            <p class="role-name">Blender / Unreal Engine</p>
+            <h3><span data-light-text="peach" tabindex="0">Geometry Nodes Bridge</span></h3>
+            <p>Preview and bake procedural Blender assets inside Unreal Editor through a shared Blender worker.</p>
+            <a href="https://github.com/lassiiter/blender-geometry-nodes-to-unreal">View the source</a>
+          </div>
+          <figure class="project-still">
+            <img src="radiance/geometry-nodes-preview.webp" width="960" height="475" loading="lazy" decoding="async" alt="A procedural wooden hut in the Unreal viewport beside the Geometry Nodes Bridge controls.">
+            <figcaption>Live preview in Unreal Editor</figcaption>
+          </figure>
         </article>
-        <article class="project">
+        <article class="project project-with-still">
           <i class="row-edge" data-baffle aria-hidden="true"></i>
-          <p class="role-name">Unity / C#</p>
-          <h3><span data-light-text="violet" tabindex="0">Shadow Volume NavMesh</span></h3>
-          <p>A Unity experiment that turns moving shadows into walkable space.</p>
-          <a href="graphics-debugger.html">Explore the debugger</a>
+          <div>
+            <p class="role-name">Unity / C#</p>
+            <h3><span data-light-text="violet" tabindex="0">Shadow Volume NavMesh</span></h3>
+            <p>A Unity experiment that turns moving shadows into walkable space.</p>
+            <a href="graphics-debugger.html">Explore the debugger</a>
+          </div>
+          <figure class="project-still">
+            <img src="radiance/shadow-navmesh.webp" width="850" height="632" loading="lazy" decoding="async" alt="Unity scene showing a magenta navigation mesh confined to the shadow of a rock.">
+            <figcaption>Unity scene view</figcaption>
+          </figure>
         </article>
       </div>
     </section>

@@ -22,8 +22,9 @@ button, input, select { color: inherit; font: inherit; }
 button, summary { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--warm); outline-offset: 4px; }
 .wrap { width: min(90%, 1320px); margin-inline: auto; }
-#radiance-page { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-body { isolation: isolate; }
+#radiance-world { position: absolute; inset: 0; overflow: clip; z-index: -1; pointer-events: none; }
+#radiance-page { position: absolute; inset: 0 0 auto; width: 100%; }
+body { isolation: isolate; position: relative; }
 .skip { position: fixed; top: .5rem; left: .5rem; z-index: 2; transform: translateY(-150%); background: var(--warm); color: var(--base); padding: .5rem .8rem; }
 .skip:focus { transform: none; }
 
@@ -32,6 +33,13 @@ body { isolation: isolate; }
 nav { display: flex; gap: .35rem clamp(.8rem, 2vw, 1.6rem); flex-wrap: wrap; }
 nav a { text-decoration: none; font: .87rem/1.5 var(--mono); }
 nav a:hover { text-decoration: underline; }
+.color-study { position: sticky; top: 0; z-index: 4; display: flex; justify-content: center; gap: .28rem; padding: .52rem .65rem; background: color-mix(in srgb, var(--base), #000 20%); border-bottom: 1px solid var(--edge); }
+.color-study a { display: inline-flex; gap: .42rem; align-items: center; padding: .27rem .52rem; border: 1px solid transparent; }
+.color-study a[aria-current] { border-color: var(--cold); color: var(--paper); }
+.color-study a[style]::before { content: ""; width: .75rem; height: .75rem; border-radius: 50%; background: linear-gradient(90deg, var(--sample-main) 50%, var(--sample-accent) 50%); }
+[data-color-study] :is(.section,.foot) { scroll-margin-top: 4.4rem; }
+[data-color-study] :is(#lab,#experience) .partition [data-emitter] { background: var(--cold); }
+.swatches button[hidden] { display: none; }
 
 .opening { display: grid; gap: clamp(1.15rem, 2.4vw, 2rem); padding: clamp(1.5rem, 4vw, 3.85rem) 0 clamp(2.25rem, 5vw, 4.5rem); }
 .intro { display: flex; justify-content: space-between; align-items: end; gap: .7rem clamp(1rem, 5vw, 5rem); padding-bottom: .12rem; }
@@ -141,6 +149,13 @@ h3 { font-size: clamp(1.65rem, 2.85vw, 3rem); margin: .31rem 0 .45rem; }
 .project a, .project summary, .implementation summary { color: var(--cold); }
 .project summary, .project a { display: inline-block; margin-top: .55rem; }
 .project summary { display: list-item; width: fit-content; }
+.quest-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.32rem, 1vw, .7rem); margin-top: 1.1rem; }
+.project-still { min-width: 0; background: #101b25; border: 1px solid #667e91; border-radius: 2px; overflow: hidden; }
+.project-still img { display: block; width: 100%; height: auto; }
+.project-still figcaption { padding: .37rem .5rem; border: 0; border-top: 1px solid #344957; background: #101b25; color: var(--cold); font: .75rem/1.4 var(--mono); }
+.gallery-lead { grid-column: 1 / -1; }
+.gallery-lead figcaption { padding: .52rem .7rem; }
+.project-with-still { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: 1rem; }
 .lab > a { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: .25rem 1rem; align-items: baseline; padding: .72rem 0; border-bottom: 1px solid var(--edge); text-decoration: none; }
 .lab > a:first-child { padding-top: 0; }
 .lab > a:hover strong { text-decoration: underline; }
@@ -164,11 +179,13 @@ h3 { font-size: clamp(1.65rem, 2.85vw, 3rem); margin: .31rem 0 .45rem; }
   .optics-name { inset-inline: 55% 0; }
   .light-chamber { aspect-ratio: 1.8; }
 }
+@media (max-width: 620px) { .project-with-still { grid-template-columns: 1fr; } }
 @media (max-width: 460px) {
   .lab > a { grid-template-columns: 1fr; }
   .control-row { gap: .45rem .4rem; }
   .optics-hero .optics-caption { gap: .4rem .55rem; padding-inline: .5rem; font-size: .71rem; }
   .optics-caption > #play { padding-inline: .17rem; }
+  .quest-gallery .project-still figcaption { padding-inline: .32rem; font-size: .66rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (forced-colors: active), print { #radiance-page, .probe-seam, .light-tools { display: none; } }
