@@ -6,15 +6,17 @@
   <meta name="description" content="Tristan Lassiter’s technical art portfolio. Light and shadow across the page are rendered using Radiance Cascades.">
   <title>Tristan Lassiter / Portfolio Layouts</title>
   <link rel="stylesheet" href="radiance-portfolio.css?v=color-studies">
-  <link rel="stylesheet" href="radiance-minimal.css?v=environment-gallery">
+  <link rel="stylesheet" href="radiance-minimal.css?v=light-rail">
   <link rel="stylesheet" href="radiance-heroes.css?v=compact-caustic">
+  <link rel="stylesheet" href="environment-gallery.css?v=local-keynotes">
   <script src="radiance-minimal.js?v=gallery-slider" defer></script>
   <script src="light-studies.js" defer></script>
   <script src="radiance-color-studies.js?v=live-switching" defer></script>
   <script src="aperture-caustics.js?v=staggered-samples" defer></script>
   <script src="radiance-heroes.js?v=caustic-lens" defer></script>
   <script src="radiance-flock.js?v=pointer-response" defer></script>
-  <script src="radiance-portfolio.js?v=gallery-occlusion" defer></script>
+  <script src="radiance-portfolio.js?v=environment-modal" defer></script>
+  <script src="environment-gallery.js?v=local-keynotes" defer></script>
 </head>
 <body id="top" data-layout="folio">
   <div id="radiance-world" aria-hidden="true"><canvas id="radiance-page" hidden></canvas></div>
@@ -181,45 +183,99 @@
           <p>I led technical art for five Quest homes shipped for Meta Connect 2025, working across USD assets, materials, and rendering performance on standalone headsets.</p>
           <details><summary>My contribution</summary><p>I built USD asset and material workflows and profiled rendering performance on standalone headsets.</p></details>
           <div class="quest-gallery">
-            <figure class="project-still gallery-lead">
-              <img data-aperture-baffle src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef in the Oceanarium Quest environment.">
-              <figcaption>Oceanarium</figcaption>
+            <figure class="project-still gallery-lead featured-keynote">
+              <div class="featured-keynote-frame" id="featured-keynote-media" data-aperture-baffle>
+                <a class="featured-keynote-play" href="https://www.youtube.com/watch?v=D97ILdUbYww&amp;t=4137s" data-video-src="radiance/keynotes/mark-zuckerberg.mp4" target="_blank" rel="noopener" aria-label="Play Mark Zuckerberg’s Immersive Home clip">
+                  <img src="radiance/environments/meta-connect-2025-poster.webp" width="1949" height="1098" loading="lazy" decoding="async" alt="">
+                  <span class="featured-keynote-icon" aria-hidden="true"></span>
+                  <span class="featured-keynote-service" aria-hidden="true">Play keynote</span>
+                </a>
+              </div>
+              <figcaption>
+                <span class="featured-keynote-caption">
+                  <span class="featured-keynote-speaker" aria-live="polite">Mark Zuckerberg · Connect 2025</span>
+                  <button class="featured-keynote-switch" type="button" aria-controls="featured-keynote-media" aria-label="Switch to Andrew Bosworth’s keynote clip" title="Switch to Boz" hidden></button>
+                </span>
+                <a class="featured-keynote-watch" href="https://www.youtube.com/watch?v=D97ILdUbYww&amp;t=4137s" target="_blank" rel="noopener">Watch on YouTube</a>
+              </figcaption>
             </figure>
             <div class="gallery-strip" id="environment-images" role="region" aria-label="Environment images" tabindex="0">
-              <figure class="project-still aperture-extra">
-                <img data-aperture-baffle src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef.">
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-environment="oceanarium" aria-haspopup="dialog" aria-label="View Oceanarium images">
+                  <img data-aperture-baffle src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef.">
+                </button>
                 <figcaption>Oceanarium</figcaption>
               </figure>
               <figure class="project-still">
-                <img data-aperture-baffle src="radiance/quest-loft.webp" width="720" height="405" loading="lazy" decoding="async" alt="An open-air living space with a curved blue sofa and a sculpted stone wall.">
+                <button class="environment-open" type="button" data-environment="loft" aria-haspopup="dialog" aria-label="View Loft images">
+                  <img data-aperture-baffle src="radiance/quest-loft.webp" width="720" height="405" loading="lazy" decoding="async" alt="An open-air living space with a curved blue sofa and a sculpted stone wall.">
+                </button>
                 <figcaption>Loft</figcaption>
               </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="loft-valley" aria-haspopup="dialog" aria-label="View Loft Valley images">
+                  <span class="environment-image-crop" data-matte="valley-terrace-view" data-aperture-baffle>
+                    <img src="radiance/environments/loft/valley-terrace-view-thumb.webp" width="288" height="135" loading="lazy" decoding="async" alt="The Loft terrace looks out over a mountain valley.">
+                  </span>
+                </button>
+                <figcaption>Loft · Valley</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="loft-midnight" aria-haspopup="dialog" aria-label="View Loft Midnight images">
+                  <span class="environment-image-crop" data-matte="midnight-terrace-view" data-aperture-baffle>
+                    <img src="radiance/environments/loft/midnight-terrace-view-thumb.webp" width="288" height="138" loading="lazy" decoding="async" alt="The Loft terrace overlooks a mountain landscape at night.">
+                  </span>
+                </button>
+                <figcaption>Loft · Midnight</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="loft-ocean" aria-haspopup="dialog" aria-label="View Loft Ocean images">
+                  <span class="environment-image-crop" data-matte="oceanarium-terrace-view" data-aperture-baffle>
+                    <img src="radiance/environments/loft/oceanarium-terrace-view-thumb.webp" width="288" height="132" loading="lazy" decoding="async" alt="The Loft terrace looks out over an underwater reef.">
+                  </span>
+                </button>
+                <figcaption>Loft · Ocean</figcaption>
+              </figure>
               <figure class="project-still">
-                <img data-aperture-baffle src="radiance/quest-cascadia.webp" width="720" height="405" loading="lazy" decoding="async" alt="A pale terrace and circular seating area overlook green cliffs and waterfalls.">
+                <button class="environment-open" type="button" data-environment="cascadia" aria-haspopup="dialog" aria-label="View Cascadia images">
+                  <img data-aperture-baffle src="radiance/quest-cascadia.webp" width="720" height="405" loading="lazy" decoding="async" alt="A pale terrace and circular seating area overlook green cliffs and waterfalls.">
+                </button>
                 <figcaption>Cascadia</figcaption>
               </figure>
               <figure class="project-still">
-                <img data-aperture-baffle src="radiance/quest-futurescape.webp" width="720" height="405" loading="lazy" decoding="async" alt="A curved blue-lit walkway leads through an interior with a round skylight.">
+                <button class="environment-open" type="button" data-environment="futurescape" aria-haspopup="dialog" aria-label="View Futurescape images">
+                  <img data-aperture-baffle src="radiance/quest-futurescape.webp" width="720" height="405" loading="lazy" decoding="async" alt="A curved blue-lit walkway leads through an interior with a round skylight.">
+                </button>
                 <figcaption>Futurescape</figcaption>
               </figure>
               <figure class="project-still aperture-extra">
-                <img data-aperture-baffle src="radiance/abstraction.webp" width="720" height="405" loading="lazy" decoding="async" alt="Mint ribbons curl across a pastel landscape beneath a dark orb.">
+                <button class="environment-open" type="button" data-environment="abstraction" aria-haspopup="dialog" aria-label="View Abstraction images">
+                  <img data-aperture-baffle src="radiance/abstraction.webp" width="720" height="405" loading="lazy" decoding="async" alt="Mint ribbons curl across a pastel landscape beneath a dark orb.">
+                </button>
                 <figcaption>Abstraction</figcaption>
               </figure>
               <figure class="project-still aperture-extra">
-                <img data-aperture-baffle src="radiance/blue-hill-gold-mine.webp" width="720" height="405" loading="lazy" decoding="async" alt="Warm storefront lights frame a clock tower on a mining town’s main street at night.">
+                <button class="environment-open" type="button" data-environment="blue-hill-gold-mine" aria-haspopup="dialog" aria-label="View Blue Hill Gold Mine images">
+                  <img data-aperture-baffle src="radiance/blue-hill-gold-mine.webp" width="720" height="405" loading="lazy" decoding="async" alt="Warm storefront lights frame a clock tower on a mining town’s main street at night.">
+                </button>
                 <figcaption>Blue Hill Gold Mine</figcaption>
               </figure>
               <figure class="project-still aperture-extra">
-                <img data-aperture-baffle src="radiance/lakeside-peak.webp" width="720" height="405" loading="lazy" decoding="async" alt="A granite peak rises above a pine-lined lake.">
+                <button class="environment-open" type="button" data-environment="lakeside-peak" aria-haspopup="dialog" aria-label="View Lakeside Peak images">
+                  <img data-aperture-baffle src="radiance/lakeside-peak.webp" width="720" height="405" loading="lazy" decoding="async" alt="A granite peak rises above a pine-lined lake.">
+                </button>
                 <figcaption>Lakeside Peak</figcaption>
               </figure>
               <figure class="project-still aperture-extra">
-                <img data-aperture-baffle src="radiance/storybook.webp" width="720" height="405" loading="lazy" decoding="async" alt="Sculpted arches surround a leafy courtyard under a giant tree.">
+                <button class="environment-open" type="button" data-environment="storybook" aria-haspopup="dialog" aria-label="View Storybook images">
+                  <img data-aperture-baffle src="radiance/storybook.webp" width="720" height="405" loading="lazy" decoding="async" alt="Sculpted arches surround a leafy courtyard under a giant tree.">
+                </button>
                 <figcaption>Storybook</figcaption>
               </figure>
               <figure class="project-still aperture-extra">
-                <img data-aperture-baffle src="radiance/great-sand-sea.webp" width="720" height="405" loading="lazy" decoding="async" alt="A horned colossus towers above red tents in a desert camp.">
+                <button class="environment-open" type="button" data-environment="great-sand-sea" aria-haspopup="dialog" aria-label="View The Great Sand Sea images">
+                  <img data-aperture-baffle src="radiance/great-sand-sea.webp" width="720" height="405" loading="lazy" decoding="async" alt="A horned colossus towers above red tents in a desert camp.">
+                </button>
                 <figcaption>The Great Sand Sea</figcaption>
               </figure>
             </div>
@@ -253,6 +309,26 @@
     <h2><span data-contact-label data-light-text="violet" data-aperture-light tabindex="0">Get in touch.</span></h2>
     <nav aria-label="Contact and work"><a href="https://www.linkedin.com/in/tristan-lassiter">LinkedIn</a><a href="https://github.com/lassiiter">GitHub</a><a href="https://lassiter.artstation.com/">ArtStation</a></nav>
   </footer>
+  <dialog class="environment-dialog" id="environment-dialog" aria-labelledby="environment-title">
+    <header class="environment-dialog-header">
+      <h2 id="environment-title"></h2>
+      <button type="button" data-gallery-close aria-label="Close gallery" autofocus><span aria-hidden="true">×</span></button>
+    </header>
+    <figure class="environment-view">
+      <div class="environment-view-picture">
+        <img class="environment-view-image" alt="">
+      </div>
+      <figcaption class="environment-view-details">
+        <span class="environment-view-caption"></span>
+        <span class="environment-navigation" role="group" aria-label="Gallery navigation">
+          <button type="button" data-gallery-previous>Previous</button>
+          <output class="environment-count"></output>
+          <button type="button" data-gallery-next>Next</button>
+        </span>
+      </figcaption>
+    </figure>
+    <div class="environment-thumbnails" role="group" aria-label="Choose an image"></div>
+  </dialog>
   <div class="light-tools" id="light-tools" role="group" aria-label="Light palette" hidden>
     <p id="placement-hint" hidden>Click or tap to place a light.</p>
     <div class="light-bar">
@@ -264,8 +340,12 @@
         <button type="button" data-light-color="peach" style="--swatch:#ff986b" aria-label="Coral" title="Coral" aria-pressed="false"></button>
         <button type="button" data-light-color="lime" style="--swatch:#b4ef9a" aria-label="Lime" title="Lime" aria-pressed="false"></button>
       </div>
-      <button id="placement-toggle" type="button" aria-label="Place lights" aria-pressed="false" aria-controls="placement-hint">Place</button>
-      <button id="clear-lights" type="button" aria-label="Clear placed lights" disabled>Clear</button>
+      <button id="placement-toggle" type="button" aria-label="Place lights" title="Place lights" aria-pressed="false" aria-controls="placement-hint">
+        <span class="light-action-label">Place</span><span class="light-action-icon" aria-hidden="true">+</span>
+      </button>
+      <button id="clear-lights" type="button" aria-label="Clear placed lights" title="Clear placed lights" disabled>
+        <span class="light-action-label">Clear</span><span class="light-action-icon" aria-hidden="true">×</span>
+      </button>
     </div>
     <output id="placement-status" aria-live="polite"></output>
   </div>

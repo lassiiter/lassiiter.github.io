@@ -1986,7 +1986,7 @@ void main() {
   galleryStrip?.addEventListener("scroll", reflow, { passive: true });
   document.body.addEventListener("toggle", reflow, true);
   document.fonts.ready.then(reflow);
-  const overControls = event => event.target.closest?.(".light-controls, .light-tools, .probe-seam, .optics-caption, a, button, input, select, summary");
+  const overControls = event => event.target.closest?.(".light-controls, .light-tools, .probe-seam, .optics-caption, .environment-dialog, a, button, input, select, summary");
   for (const button of opticsModes) button.addEventListener("click", () => {
     opticsMode = button.dataset.mode;
     glassAngle.disabled = opticsMode === "fog";
