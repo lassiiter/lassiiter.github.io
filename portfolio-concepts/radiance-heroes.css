@@ -140,6 +140,24 @@ body[data-hero="negative-space"] {
   transform: translateY(-50%);
   gap: 1.05rem;
 }
+[data-layout="aperture"][data-caustic-hero] .optics-stage {
+  width: 100%;
+  height: clamp(185px, 25vw, 355px);
+  aspect-ratio: auto;
+}
+[data-layout="aperture"][data-caustic-hero] .opening { padding-bottom: clamp(1.25rem, 3vw, 2.75rem); }
+[data-caustic-hero].radiance-ready:not(.placing-light) .optics-stage { cursor: auto; }
+[data-layout="aperture"][data-caustic-hero] .optics-stage .intro {
+  inset: 50% 0 auto;
+  align-items: start;
+  text-align: left;
+}
+[data-layout="aperture"][data-caustic-hero] .intro h1 {
+  font-size: clamp(2.05rem, 5.4vw, 5.2rem);
+}
+[data-layout="aperture"][data-caustic-hero].radiance-ready .projector-aim:not([hidden]) {
+  display: none;
+}
 @media (max-width: 520px) {
   [data-layout="aperture"][data-hero] .optics-stage .intro { inset-inline-start: min(var(--hero-left), 39%); }
   body[data-hero="spectral"] { --hero-size: clamp(2.9rem, 13vw, 4.4rem); }

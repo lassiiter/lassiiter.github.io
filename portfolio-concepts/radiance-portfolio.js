@@ -8,12 +8,15 @@
   const flock = window.createRadianceFlock?.();
 
   const maxEmitters = 36;
+  const maxBlockers = Math.max(24, document.querySelectorAll("[data-baffle], [data-aperture-baffle]").length + 1);
   const maxTitleSamples = 9;
   const maxPins = 5;
   const maxPointLights = maxPins + 1 + (flock?.maxLights ?? 0);
   const maxBoidMembers = flock?.maxMembers ?? 1;
+  const boidTextureWidth = maxBoidMembers * 2 + 1;
   const pointLightReach = .44;
   const boidFalloffScale = 1.2;
+  const boidLightReach = .34;
   const reflectorSamples = 32;
   const maxReflectors = 3;
   const maxGlassPanes = 10;
@@ -23,7 +26,7 @@
 
   const scene = `
 uniform vec4 bounds;
-uniform vec4 blockers[24];
+uniform vec4 blockers[${maxBlockers}];
 uniform int blockerCount;
 uniform vec4 emitters[${maxEmitters}];
 uniform vec4 emitterColors[${maxEmitters}];
@@ -41,7 +44,7 @@ float rectangle(vec2 point, vec4 shape) {
 }
 float walls(vec2 point) {
   float distance=4.;
-  for(int i=0;i<24;i++) {
+  for(int i=0;i<${maxBlockers};i++) {
     if(i>=blockerCount) break;
     distance=min(distance,rectangle(point,blockers[i]));
   }
@@ -86,7 +89,7 @@ float boxHit(vec2 start, vec2 inverse, vec4 bounds) {
 }
 float firstWall(vec2 start, vec2 inverse) {
   float first=1.;
-  for(int i=0;i<24;i++) {
+  for(int i=0;i<${maxBlockers};i++) {
     if(i>=blockerCount) break;
     first=min(first,boxHit(start,inverse,blockers[i]));
   }
@@ -217,7 +220,7 @@ vec2 projectedWall(vec2 world, vec4 wall, vec2 tangent, vec2 normal, float depth
   return span;
 }
 
-void insertShadow(inout vec2 intervals[24], inout int count, vec2 span) {
+void insertShadow(inout vec2 intervals[${maxBlockers}], inout int count, vec2 span) {
   int index=count;
   for(int i=count-1;i>=0;i--) {
     if(intervals[i].x<=span.x) break;
@@ -290,9 +293,9 @@ vec3 beamAt(vec2 world) {
   if(lit.y<=lit.x) return vec3(0.);
 
   // Project each blocker onto the slit so the penumbra follows its visible length continuously.
-  vec2 shadows[24];
+  vec2 shadows[${maxBlockers}];
   int count=0;
-  for(int i=0;i<24;i++) {
+  for(int i=0;i<${maxBlockers};i++) {
     if(i>=blockerCount) break;
     vec2 span=apertureShadow(world,sourceX,blockers[i]);
     span=vec2(max(lit.x,span.x),min(lit.y,span.y));
@@ -324,7 +327,7 @@ vec3 beamAt(vec2 world) {
   vec3 sum=vec3(0.);
   float cursor=lit.x;
   int nextCut=0;
-  for(int i=0;i<=24;i++) {
+  for(int i=0;i<=${maxBlockers};i++) {
     vec2 shadow=i<count ? shadows[i] : vec2(lit.y);
     float stop=shadow.x;
     while(nextCut<cutCount && cuts[nextCut]<stop) {
@@ -561,21 +564,22 @@ float mistAt(vec2 world) {
 float diskIntegral(float x) {
   return asin(x)+x*sqrt(max(0.,1.-x*x));
 }
-float lampVisibility(vec2 world, vec4 lamp, float distance) {
+float lampVisibility(vec2 world, vec4 lamp, float distance, float wallDistance) {
   if(lamp.z<=0. || lamp.w<=0. || distance>=${pointLightReach}) return 0.;
   float strength=lamp.w*smoothstep(0.,.0016,lamp.z);
-  if(distance<.0001) return strength;
-  vec2 normal=(lamp.xy-world)/distance;
+  if(distance<.0001 || wallDistance*wallDistance>distance*distance+lamp.z*lamp.z) return strength;
+  vec2 delta=lamp.xy-world;
+  vec2 normal=delta/distance;
   vec2 tangent=vec2(-normal.y,normal.x);
   vec2 extent=abs(tangent)*lamp.z;
-  vec2 hi=max(world,lamp.xy+extent);
-  vec2 lo=min(world,lamp.xy-extent);
-  vec2 shadows[24];
+  vec2 inverse=inverseDirection(delta);
+  vec2 shadows[${maxBlockers}];
   int count=0;
-  for(int i=0;i<24;i++) {
+  for(int i=0;i<${maxBlockers};i++) {
     if(i>=blockerCount) break;
     vec4 wall=blockers[i];
-    if(any(lessThan(hi,wall.xy-wall.zw)) || any(greaterThan(lo,wall.xy+wall.zw))) continue;
+    // A ray to any part of the disk stays within this expanded center-ray test.
+    if(boxHit(world,inverse,vec4(wall.xy,wall.zw+extent))>1.) continue;
     vec2 span=clamp(projectedWall(world,wall,tangent,normal,distance)/lamp.z,-1.,1.);
     if(span.y<=span.x) continue;
     if(span.x<=-1. && span.y>=1.) return 0.;
@@ -586,7 +590,7 @@ float lampVisibility(vec2 world, vec4 lamp, float distance) {
   // Integrate the disk's cross-sectional weight over the union of blocked spans.
   float occluded=0.;
   float coveredUntil=-1.;
-  for(int i=0;i<24;i++) {
+  for(int i=0;i<${maxBlockers};i++) {
     if(i>=count) break;
     vec2 span=shadows[i];
     float start=max(coveredUntil,span.x);
@@ -612,7 +616,7 @@ vec3 titleLightAt(vec2 world,float wallDistance) {
   // Sample one soft emitter for the nearby glyphs rather than tracing each through the cascades.
   center/=total;
   vec2 delta=center-world;
-  float visibility=lampVisibility(world,vec4(center,.012,1.),length(delta));
+  float visibility=lampVisibility(world,vec4(center,.012,1.),length(delta),wallDistance);
   float gain=.39*(1.-exp(-total*.60));
   return titleColor*throughGlass(world,delta,1.)*(visibility*gain);
 }
@@ -623,22 +627,31 @@ struct PointLighting {
   vec4 core;
 };
 
-vec3 shadeBoidCluster(vec2 world, int row, vec3 color, float detail, inout PointLighting result) {
+vec3 shadeBoidCluster(vec2 world, int row, float wallDistance, inout vec3 glow, inout vec4 coreTransmission) {
   vec3 light=vec3(0.);
   for(int i=0;i<${maxBoidMembers};i++) {
     vec4 child=texelFetch(boidMembers,ivec2(i,row),0);
-    if(child.w<=0. || child.z<=0.) continue;
+    if(child.w<=0.) break;
+    if(child.z<=0.) continue;
     vec2 delta=child.xy-world;
-    float distance=length(delta);
-    if(distance>.18 || firstWall(world,inverseDirection(delta))<1.) continue;
-    float visibility=glyphRayVisibility(world,delta)*smoothstep(0.,.0016,child.z);
+    float distanceSquared=dot(delta,delta);
+    if(distanceSquared>=${boidLightReach ** 2}) continue;
+    float distance=sqrt(distanceSquared);
+    vec4 disk=vec4(child.xyz,1.);
+    float visibility=lampVisibility(world,disk,distance,wallDistance);
     if(visibility<=0.) continue;
+    visibility*=glyphVisibility(world,disk,delta,distance);
+    if(visibility<=0.) continue;
+    vec3 color=texelFetch(boidMembers,ivec2(i+${maxBoidMembers},row),0).rgb;
     vec3 filtered=color*throughGlass(world,delta,1.);
-    float weight=visibility*detail;
-    light+=filtered*(.56*child.w*exp(-distance*13.*${boidFalloffScale})*weight);
-    result.halo+=filtered*(.12*exp(-distance*170.)*weight);
-    float core=(1.-smoothstep(.0011,.0031,distance))*.88*weight;
-    result.core=mix(result.core,vec4(mix(vec3(.93),color,.15),1.),core);
+    float falloff=exp(-distance*13.*${boidFalloffScale})*(1.-smoothstep(.24,${boidLightReach},distance));
+    light+=filtered*(.56*child.w*falloff*visibility);
+    if(distance<.046) {
+      float halo=.12*exp(-distance*170.)*(1.-smoothstep(.032,.046,distance));
+      glow+=filtered*(halo*visibility);
+      float core=(1.-smoothstep(.0011,.0031,distance))*.88*visibility;
+      coreTransmission*=1.-vec4(mix(vec3(.93),color,.15),1.)*core;
+    }
   }
   return light;
 }
@@ -647,19 +660,25 @@ PointLighting shadePointLights(vec2 world, float wallDistance) {
   PointLighting result=PointLighting(vec3(0.),vec3(0.),vec4(0.));
   if(wallDistance<=0.) return result;
   vec3 flockIncident=vec3(0.);
+  vec4 boidCoreTransmission=vec4(1.);
   for(int i=0;i<${maxPointLights};i++) {
     if(i>=pointCount) break;
     vec4 lamp=pointSources[i];
     vec2 offset=lamp.xy-world;
-    float distance=length(offset);
     bool isBoid=i>=primaryPointCount;
-    bool cluster=isBoid && clusteredBoids;
-    float detail=cluster ? 1.-smoothstep(.10,.15,distance) : 0.;
-    if(detail>0.) flockIncident+=shadeBoidCluster(world,i-primaryPointCount,pointColors[i],detail,result);
-    if(detail>=1.) continue;
+    if(isBoid && clusteredBoids) {
+      // A school's center only culls work. Its members own the light and shadows.
+      float extent=texelFetch(boidMembers,ivec2(${maxBoidMembers * 2},i-primaryPointCount),0).r;
+      float reach=extent+${boidLightReach};
+      if(dot(offset,offset)<reach*reach) {
+        flockIncident+=shadeBoidCluster(world,i-primaryPointCount,wallDistance,result.halo,boidCoreTransmission);
+      }
+      continue;
+    }
+    float distance=length(offset);
     float falloffDistance=isBoid ? distance*${boidFalloffScale} : distance;
     if(falloffDistance>=${pointLightReach}) continue;
-    float visibility=lampVisibility(world,lamp,distance);
+    float visibility=lampVisibility(world,lamp,distance,wallDistance);
     if(visibility<=0.) continue;
     visibility*=glyphVisibility(world,lamp,offset,distance);
     if(visibility<=0.) continue;
@@ -667,15 +686,15 @@ PointLighting shadePointLights(vec2 world, float wallDistance) {
     vec3 filtered=color*throughGlass(world,offset,1.);
     float falloff=exp(-falloffDistance*13.)*(1.-smoothstep(.29,${pointLightReach},falloffDistance));
     vec3 incident=filtered*(.56*falloff*visibility);
-    if(isBoid) flockIncident+=incident*(1.-detail);
+    if(isBoid) flockIncident+=incident;
     else result.incident+=incident;
-    if(cluster) continue;
     result.halo+=filtered*(.25*exp(-distance*145.)*visibility);
     float coverage=1.-smoothstep(.0021,.0049,distance);
     float core=coverage*min(1.,visibility*.88);
     vec3 coreColor=isBoid ? mix(vec3(.98),color,.06) : min(vec3(1.),color*.63+.4);
     result.core=mix(result.core,vec4(coreColor,1.),core);
   }
+  result.core=result.core*boidCoreTransmission.a+(1.-boidCoreTransmission);
   // Roll off overlapping flock lights above the peak of one unoccluded lamp.
   result.incident+=compressHighlights(flockIncident,.56,.80);
   return result;
@@ -788,9 +807,11 @@ void main() {
 uniform sampler2D sceneColor;
 uniform sampler2D nameLight;
 uniform sampler2D nameInk;
+uniform sampler2D causticLight;
 uniform vec2 raster;
 uniform vec2 screenSize;
 uniform vec4 nameBounds;
+uniform vec4 causticBounds;
 uniform float scrollOffset;
 uniform int heroMode;
 uniform float heroTime;
@@ -875,6 +896,22 @@ vec3 heroLettering(vec3 surface, vec3 light, vec2 p, vec2 dx, vec2 dy) {
   return surface+ink*light;
 }
 
+vec3 causticProjection(vec2 world) {
+  if(causticBounds.z<=0.) return vec3(0.);
+  vec2 p=(world-causticBounds.xy)/causticBounds.zw;
+  if(any(lessThanEqual(p,vec2(0.))) || any(greaterThanEqual(p,vec2(1.)))) return vec3(0.);
+  vec2 stepSize=2.5/vec2(textureSize(causticLight,0));
+  vec3 light=texture(causticLight,p).rgb;
+  vec3 bloom=texture(causticLight,p+vec2(stepSize.x,0.)).rgb+texture(causticLight,p-vec2(stepSize.x,0.)).rgb+
+    texture(causticLight,p+vec2(0.,stepSize.y)).rgb+texture(causticLight,p-vec2(0.,stepSize.y)).rgb;
+  vec2 tile=abs(fract(world*24.)-.5);
+  float grout=1.-.18*smoothstep(.46,.49,max(tile.x,tile.y));
+  vec2 offset=(p-.5)*vec2(2.0,2.6);
+  vec2 edge=min(p,1.-p);
+  float spill=exp(-dot(offset,offset)*1.8)*smoothstep(0.,.24,min(edge.x,edge.y));
+  return (light*1.03+bloom*.074+vec3(.032,.047,.057)*spill)*grout;
+}
+
 void main() {
   vec2 uv=gl_FragCoord.xy/raster;
   vec3 surface=readLighting(texture(sceneColor,uv).rgb);
@@ -885,6 +922,7 @@ void main() {
   if(all(greaterThan(lettering,vec2(0.))) && all(lessThan(lettering,vec2(1.)))) {
     surface=heroLettering(surface,readLighting(texture(nameLight,uv).rgb),lettering,dx,dy);
   }
+  surface+=causticProjection(world);
   // Apply one hue-preserving rolloff after combining the scene and the lettering.
   color=vec4(compressHighlights(surface,.68,.98),1.);
 }
@@ -924,6 +962,7 @@ void main() {
   const swatches = [...lightTools.querySelectorAll("[data-light-color]")];
   const chamber = document.querySelector(".light-chamber");
   const opticsStage = document.querySelector(".optics-stage");
+  const galleryStrip = document.querySelector(".gallery-strip");
   const beamSweep = Number(opticsStage.dataset.beamSweep ?? 0);
   const beamSweepPeriod = 14;
   const opticsCaption = document.querySelector(".optics-caption");
@@ -945,6 +984,9 @@ void main() {
   const destination = [...light];
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const revealDuration = 2.1;
+  const causticDuration = 1480;
+  const causticResolution = [620, 188];
+  let causticLens, causticStarted;
   let opticalTime = reducedMotion.matches || layoutStudy || beamSweep > 0 ? revealDuration : 0;
   let opticalFrame;
   let opticalPlaying = !reducedMotion.matches;
@@ -1081,9 +1123,17 @@ void main() {
     const boidTexture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, boidTexture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, maxBoidMembers, Math.max(1, flock?.maxLights ?? 0));
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, boidTextureWidth, Math.max(1, flock?.maxLights ?? 0));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const causticTexture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, causticTexture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, ...causticResolution);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE0);
     let shadingTarget;
     function draw(environment, reflections, screenSize, lightingSize, scrollOffset, highQuality, rebuild, boidMembers) {
@@ -1104,7 +1154,7 @@ void main() {
       if (boidMembers) {
         gl.activeTexture(gl.TEXTURE5);
         gl.bindTexture(gl.TEXTURE_2D, boidTexture);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, maxBoidMembers, boidMembers.length / (4 * maxBoidMembers), gl.RGBA, gl.FLOAT, boidMembers);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, boidTextureWidth, boidMembers.length / (4 * boidTextureWidth), gl.RGBA, gl.FLOAT, boidMembers);
         gl.activeTexture(gl.TEXTURE0);
       }
       const passes = highQuality ? refinedPasses : originalPasses;
@@ -1167,6 +1217,8 @@ void main() {
         sceneColor: ["1i", 0],
         nameLight: ["1i", 2],
         nameInk: ["1i", 3],
+        causticLight: ["1i", 6],
+        causticBounds: environment.causticBounds,
         nameBounds: environment.nameBounds,
         heroMode: environment.heroMode,
         heroTime: environment.fogPhase,
@@ -1177,6 +1229,16 @@ void main() {
       });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    let uploadedFocus;
+    draw.updateCaustic = (lens, focus) => {
+      if (uploadedFocus === focus) return;
+      const field = lens.render(focus);
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D, causticTexture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, field);
+      gl.activeTexture(gl.TEXTURE0);
+      uploadedFocus = focus;
+    };
     let maskKey;
     draw.updateProjection = (key, paint, stencilSize) => {
       if (key === maskKey) return;
@@ -1253,12 +1315,40 @@ void main() {
     return [box.left,box.top,box.width,box.height];
   }
 
+  function createCausticHero() {
+    const mask = document.createElement("canvas");
+    mask.width = 320;
+    mask.height = 90;
+    const text = mask.getContext("2d");
+    text.fillStyle = "white";
+    text.textAlign = "left";
+    const name = projectionIntro.querySelector("h1").textContent.trim().replace(/\s+/g, " ");
+    const role = projectionIntro.querySelector(".role-name").textContent;
+    text.font = '900 50px "Arial Black", "Segoe UI", sans-serif';
+    text.fillText(name, 5, 48, mask.width * .96);
+    text.font = '600 17px "Segoe UI", sans-serif';
+    text.fillText(role, 5, 76);
+    return window.createApertureCaustic({
+      mask: text.getImageData(0, 0, mask.width, mask.height),
+      width: causticResolution[0], height: causticResolution[1],
+      dispersion: .45, exposure: 2.1,
+    });
+  }
+
+  function causticBoundsFor(x, y, width, height, unit) {
+    const projectionWidth = Math.min(width * 1.27, 920 / unit);
+    const projectionHeight = projectionWidth * causticResolution[1] / causticResolution[0];
+    // The field includes padding around the refracted image. Align the first glyph with the stage edge.
+    return [x - projectionWidth * .136, y + (height - projectionHeight) * .5, projectionWidth, projectionHeight];
+  }
+
   function layout() {
     const apertureLayout = document.body.dataset.layout === "aperture";
     const heroStudy = apertureLayout ? window.radianceHeroStudy : undefined;
+    const causticHero = apertureLayout && document.body.hasAttribute("data-caustic-hero");
     const shadowMask = apertureLayout && document.body.hasAttribute("data-shadow-mask");
     const stencilProjector = shadowMask && !heroStudy;
-    const projectorEnabled = !shadowMask || stencilProjector;
+    const projectorEnabled = !causticHero && (!shadowMask || stencilProjector);
     const studyGlass = colorStudy?.glass ?? defaultGlass;
     const glassTint = apertureLayout ? [[1,.075,.025], [.065,1,.13], [.18,.17,1]] : studyGlass;
     const extinctionFor = color => color.map(channel => 1.4 + (1 - channel) * 46);
@@ -1285,9 +1375,12 @@ void main() {
     const fixtures = [];
     const reflectors = [];
     const opening = opticsStage.getBoundingClientRect();
-    const [nameLeft,nameTop,nameWidth,nameHeight] = measureProjection(apertureLayout, shadowMask);
-    const nameBounds = [nameLeft / unit, (nameTop + window.scrollY) / unit, nameWidth / unit, nameHeight / unit];
-    const glyphField = pipeline.glyphField;
+    let nameBounds = [0, -10, 1, 1];
+    if (!causticHero) {
+      const [nameLeft,nameTop,nameWidth,nameHeight] = measureProjection(apertureLayout, shadowMask);
+      nameBounds = [nameLeft / unit, (nameTop + window.scrollY) / unit, nameWidth / unit, nameHeight / unit];
+    }
+    const glyphField = causticHero ? undefined : pipeline.glyphField;
     const glyphTexel = glyphField ? Math.min(nameBounds[2] / glyphField.columns, nameBounds[3] / glyphField.rows) : 0;
     const glyphSample = glyphField ? (x, y) => {
       const [left, top, width, height] = nameBounds;
@@ -1301,12 +1394,13 @@ void main() {
     const stageWidth = opening.width / unit;
     const stageHeight = opening.height / unit;
     const opticsBox = [stageX + stageWidth * .5, stageY + stageHeight * .5, stageWidth * .5, stageHeight * .5];
+    const causticBounds = causticHero ? causticBoundsFor(stageX, stageY, stageWidth, stageHeight, unit) : [0, 0, 0, 0];
     const study = layoutStudy?.measure(unit, window.scrollY);
     const apertureShift = study?.apertureShift ?? 0;
     const aperture = [stageX + stageWidth * .047, stageY + stageHeight * ((heroStudy?.projectorY ?? .52) + apertureShift), Math.max(.004, stageWidth * .0046), stageHeight * .071];
     const blade = [stageX + stageWidth * .213, stageY + stageHeight * (.405 + apertureShift), Math.max(.003, stageWidth * .005), stageHeight * .080];
     const tilt = Number(glassAngle.value) / 100;
-    const panes = shadowMask ? [] : [
+    const panes = shadowMask || causticHero ? [] : [
       { box: [stageX + stageWidth * .35, stageY + stageHeight * (.38 + apertureShift), stageWidth * .013, stageHeight * .245], angle: -.33 + tilt * .77 },
       { box: [stageX + stageWidth * .46, stageY + stageHeight * (.66 + apertureShift), stageWidth * .012, stageHeight * .202], angle: .33 + tilt * .83 },
       { box: [stageX + stageWidth * .555, stageY + stageHeight * (.49 + apertureShift), stageWidth * .012, stageHeight * .117], angle: -.22 - tilt * .78 },
@@ -1319,8 +1413,8 @@ void main() {
         pane.box[1] = aperture[1] + [-.158, -.035, .088][i] * distance;
         pane.box[3] = .075 * distance + aperture[3] * .37;
       }
-      glassAbsorption = shadowMask ? [] : [[1.3,57,68], [58,1.3,58], [42,64,1.3]];
-      if (shadowMask) glassTint.length = 0;
+      glassAbsorption = panes.length ? [[1.3,57,68], [58,1.3,58], [42,64,1.3]] : [];
+      if (!panes.length) glassTint.length = 0;
       if (heroStudy?.glass === "clear") {
         for (let i = 0; i < 3; i++) {
           glassTint[i] = [.49,.61,.69];
@@ -1346,15 +1440,24 @@ void main() {
     }
     if (study) fixtures.push(...study.fixtures);
 
+    const stripBounds = apertureLayout ? galleryStrip?.getBoundingClientRect() : undefined;
     const shapes = apertureLayout ? "[data-baffle], [data-emitter], [data-aperture-baffle]" : "[data-baffle], [data-emitter]";
     for (const element of document.querySelectorAll(shapes)) {
-      const rect = element.getBoundingClientRect();
-      if (!rect.width || !rect.height) continue;
+      let { left, right, top, bottom } = element.getBoundingClientRect();
+      const clipped = stripBounds && galleryStrip.contains(element);
+      if (clipped) {
+        left = Math.max(left, stripBounds.left);
+        right = Math.min(right, stripBounds.right);
+        top = Math.max(top, stripBounds.top);
+        bottom = Math.min(bottom, stripBounds.bottom);
+      }
+      if (right <= left || bottom <= top) continue;
+      const minHalfSize = clipped ? 0 : 2.5;
       const box = [
-        (rect.left + rect.width / 2) / unit,
-        (rect.top + window.scrollY + rect.height / 2) / unit,
-        Math.max(2.5, rect.width / 2) / unit,
-        Math.max(2.5, rect.height / 2) / unit,
+        (left + right) * .5 / unit,
+        ((top + bottom) * .5 + window.scrollY) / unit,
+        Math.max(minHalfSize, (right - left) * .5) / unit,
+        Math.max(minHalfSize, (bottom - top) * .5) / unit,
       ];
       if (!element.hasAttribute("data-emitter")) {
         blockers.push(box);
@@ -1386,9 +1489,10 @@ void main() {
     sceneData = {
       unit, screenSize: [width / unit, height / unit], lightingSize,
       sceneSize: [width / unit, sceneHeight / unit], height, sceneHeight, scrollMargin,
-      blockers, fixtures, reflectors, opticsBox, panes, apertureLayout, glyphSample, stencilProjector,
+      blockers, fixtures, reflectors, opticsBox, panes, apertureLayout, glyphSample, stencilProjector, causticHero,
       geometry: {
         ...study?.uniforms,
+        causticBounds: ["4f", ...causticBounds],
         beamWhite: ["3f", ...projectorColor],
         "absorption[0]": ["3fv", new Float32Array(glassAbsorption.flat())],
         "glassTint[0]": ["3fv", new Float32Array(glassTint.flat())],
@@ -1611,14 +1715,18 @@ void main() {
     frame = 0;
     if (!pipeline) return;
     if (needsLayout) layout();
-    const { unit, screenSize, sceneSize, height, sceneHeight, scrollMargin, lightingSize, geometry, opticsBox, apertureLayout, stencilProjector } = sceneData;
+    const { unit, screenSize, sceneSize, height, sceneHeight, scrollMargin, lightingSize, geometry, opticsBox, apertureLayout, stencilProjector, causticHero } = sceneData;
     const viewTop = Math.max(0, window.scrollY);
     const scroll = viewTop / unit;
     const fog = opticsMode === "glass" ? 0 : Number(fogInput.value) / 100;
     const opticsVisible = opticsBox[1] + opticsBox[3] * 1.7 >= scroll && opticsBox[1] - opticsBox[3] * 1.2 <= scroll + screenSize[1];
-    const animate = !stencilProjector && opticalPlaying && !document.hidden && opticsVisible && (beamSweep > 0 || fog > 0 || !manualBeam);
+    const animate = !stencilProjector && !causticHero && opticalPlaying && !document.hidden && opticsVisible && (beamSweep > 0 || fog > 0 || !manualBeam);
+    const causticVisible = causticHero && !document.hidden &&
+      opticsBox[1] + opticsBox[3] >= scroll && opticsBox[1] - opticsBox[3] <= scroll + screenSize[1];
+    const causticMoving = causticVisible && opticalPlaying && !reducedMotion.matches &&
+      time - (causticStarted ?? time) < causticDuration;
     const flockMoving = flockEnabled && opticalPlaying && !reducedMotion.matches && !document.hidden;
-    const animating = animate || flockMoving;
+    const animating = animate || flockMoving || causticMoving;
     if (!fieldDirty && animating && renderTime !== undefined && time - renderTime < 31) {
       schedule(true);
       return;
@@ -1626,22 +1734,33 @@ void main() {
     renderTime = animating ? time : undefined;
     if (animate && opticalFrame !== undefined) opticalTime += Math.min(.12, (time - opticalFrame) / 1000);
     opticalFrame = animate ? time : undefined;
+    if (causticVisible) {
+      if (!opticalPlaying || reducedMotion.matches) causticStarted = time - causticDuration;
+      causticStarted ??= time;
+      const progress = Math.max(0, Math.min(1, (time - causticStarted) / causticDuration));
+      const eased = progress * progress * (3 - 2 * progress);
+      const focus = Math.round((.34 + .66 * eased) * 256) / 256;
+      causticLens ??= createCausticHero();
+      pipeline.updateCaustic(causticLens, focus);
+    }
     const refined = quality.value === "refined";
     const moving = advanceLight(time, screenSize, unit);
     const primaryPointLights = pointLightsFor(scroll);
     const flockGroups = flockEnabled
       ? flock.update(time, scroll, screenSize[1], flockMoving, pointLightReach, apertureLayout)
       : [];
-    const flockLights = flockGroups.map(({ x, y, color }) => ({
-      disk: [x, y, pointLightRadius(x, y), 1], color, falloffScale: boidFalloffScale,
+    const flockLights = flockGroups.map(({ x, y, color, intensity = 1 }) => ({
+      disk: [x, y, apertureLayout ? 0 : pointLightRadius(x, y), intensity], color, falloffScale: boidFalloffScale,
     }));
     let boidMembers;
     if (apertureLayout && flockGroups.length > 0) {
-      boidMembers = new Float32Array(flockGroups.length * maxBoidMembers * 4);
+      boidMembers = new Float32Array(flockGroups.length * boidTextureWidth * 4);
       for (const [row, group] of flockGroups.entries()) {
-        for (const [column, [x, y]] of group.members.entries()) {
-          const radius = Math.min(.006, pointLightRadius(x, y));
-          boidMembers.set([x, y, radius, 1 / group.members.length], (row * maxBoidMembers + column) * 4);
+        const start = row * boidTextureWidth * 4;
+        boidMembers[start + maxBoidMembers * 8] = group.extent;
+        for (const [column, { x, y, color, energy }] of group.members.entries()) {
+          boidMembers.set([x, y, pointLightRadius(x, y), energy], start + column * 4);
+          boidMembers.set(color, start + (maxBoidMembers + column) * 4);
         }
       }
     }
@@ -1652,7 +1771,12 @@ void main() {
     let reflected = null;
     if (rebuild) {
       const emitters = emittersFor(scroll, screenSize[1]);
-      reflected = reflectance(emitters, pointLights);
+      const bounceLights = boidMembers ? [...primaryPointLights, ...flockGroups.flatMap((group, row) =>
+        group.members.map(({ x, y, energy, color }, column) => ({
+          disk: [x, y, boidMembers[(row * boidTextureWidth + column) * 4 + 2], energy],
+          color, falloffScale: boidFalloffScale,
+        })))] : pointLights;
+      reflected = reflectance(emitters, bounceLights);
       lastBounceUpdate = time;
       pointerBounceDirty = moving;
       const fieldHeight = screenSize[1] + .58;
@@ -1703,7 +1827,7 @@ void main() {
     }, reflected, sceneSize, lightingSize, sceneTop / unit, refined, rebuild, boidMembers);
     canvas.hidden = false;
     document.body.classList.add("radiance-ready");
-    if (moving || (pointerBounceDirty && bounceEnabled) || animate || (flockMoving && flockLights.length)) schedule(true);
+    if (moving || (pointerBounceDirty && bounceEnabled) || animate || causticMoving || (flockMoving && flockLights.length)) schedule(true);
   }
 
   function schedule(resolveOnly = false) {
@@ -1859,6 +1983,7 @@ void main() {
   new ResizeObserver(reflow).observe(document.body);
   window.addEventListener("resize", reflow);
   window.addEventListener("scroll", schedule, { passive: true });
+  galleryStrip?.addEventListener("scroll", reflow, { passive: true });
   document.body.addEventListener("toggle", reflow, true);
   document.fonts.ready.then(reflow);
   const overControls = event => event.target.closest?.(".light-controls, .light-tools, .probe-seam, .optics-caption, a, button, input, select, summary");

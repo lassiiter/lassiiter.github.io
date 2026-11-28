@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Two interactive optics experiments for Tristan Lassiter’s Aperture portfolio.">
+  <title>Experiments in light · Aperture</title>
+  <link rel="stylesheet" href="aperture-optics.css">
+  <script src="aperture-caustics.js?v=staggered-samples" defer></script>
+  <script src="aperture-optics.js?v=shared-lens" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <a class="wordmark" href="radiance-minimal.html?layout=aperture">Aperture</a>
+    <a class="back" href="radiance-minimal.html?layout=aperture">Back to portfolio</a>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>Experiments in light</h1>
+      <nav aria-label="Optics demos">
+        <a href="#shadow" data-demo="shadow" aria-current="page">Shadow sculpture</a>
+        <a href="#caustic" data-demo="caustic">Caustic lens</a>
+      </nav>
+    </div>
+
+    <figure id="experiment" data-demo="shadow">
+      <div class="stage">
+        <canvas id="optics" role="img" aria-describedby="description">
+          A simulated light casts the name Tristan Lassiter from a sculpture.
+        </canvas>
+      </div>
+      <figcaption>
+        <div class="explanation">
+          <h2 id="demo-title">One sculpture, two shadows</h2>
+          <p id="description">Sweep the light through 90° to see one fixed sculpture cast two different silhouettes.</p>
+        </div>
+        <div class="controls">
+          <div class="slider">
+            <label for="adjust" id="adjust-label">Light angle</label>
+            <output for="adjust" id="reading">0°</output>
+            <input type="range" id="adjust" min="0" max="90" step="1" value="0">
+          </div>
+          <div class="presets" aria-label="Light angle presets">
+            <button id="first" type="button" aria-pressed="true">Name</button>
+            <button id="second" type="button" aria-pressed="false">Emblem</button>
+          </div>
+        </div>
+      </figcaption>
+    </figure>
+    <details>
+      <summary>How it works</summary>
+      <p id="method">Both silhouettes constrain the same set of voxels. Each frame projects those voxels along the selected light direction onto the receiver.</p>
+    </details>
+  </main>
+</body>
+</html>

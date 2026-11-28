@@ -6,14 +6,15 @@
   <meta name="description" content="Tristan Lassiter’s technical art portfolio. Light and shadow across the page are rendered using Radiance Cascades.">
   <title>Tristan Lassiter / Portfolio Layouts</title>
   <link rel="stylesheet" href="radiance-portfolio.css?v=color-studies">
-  <link rel="stylesheet" href="radiance-minimal.css?v=left-margin-obstacles">
-  <link rel="stylesheet" href="radiance-heroes.css?v=steady-projector">
-  <script src="radiance-minimal.js?v=hero-picker" defer></script>
+  <link rel="stylesheet" href="radiance-minimal.css?v=environment-gallery">
+  <link rel="stylesheet" href="radiance-heroes.css?v=compact-caustic">
+  <script src="radiance-minimal.js?v=gallery-slider" defer></script>
   <script src="light-studies.js" defer></script>
   <script src="radiance-color-studies.js?v=live-switching" defer></script>
-  <script src="radiance-heroes.js?v=aperture-shadow-mask" defer></script>
-  <script src="radiance-flock.js?v=left-margin-obstacles" defer></script>
-  <script src="radiance-portfolio.js?v=mixing-schools" defer></script>
+  <script src="aperture-caustics.js?v=staggered-samples" defer></script>
+  <script src="radiance-heroes.js?v=caustic-lens" defer></script>
+  <script src="radiance-flock.js?v=pointer-response" defer></script>
+  <script src="radiance-portfolio.js?v=gallery-occlusion" defer></script>
 </head>
 <body id="top" data-layout="folio">
   <div id="radiance-world" aria-hidden="true"><canvas id="radiance-page" hidden></canvas></div>
@@ -181,21 +182,52 @@
           <details><summary>My contribution</summary><p>I built USD asset and material workflows and profiled rendering performance on standalone headsets.</p></details>
           <div class="quest-gallery">
             <figure class="project-still gallery-lead">
-              <img src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef in the Oceanarium Quest environment.">
+              <img data-aperture-baffle src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef in the Oceanarium Quest environment.">
               <figcaption>Oceanarium</figcaption>
             </figure>
-            <figure class="project-still">
-              <img src="radiance/quest-loft.webp" width="720" height="405" loading="lazy" decoding="async" alt="An open-air living space with a curved blue sofa and a sculpted stone wall.">
-              <figcaption>Loft</figcaption>
-            </figure>
-            <figure class="project-still">
-              <img src="radiance/quest-cascadia.webp" width="720" height="405" loading="lazy" decoding="async" alt="A pale terrace and circular seating area overlook green cliffs and waterfalls.">
-              <figcaption>Cascadia</figcaption>
-            </figure>
-            <figure class="project-still">
-              <img src="radiance/quest-futurescape.webp" width="720" height="405" loading="lazy" decoding="async" alt="A curved blue-lit walkway leads through an interior with a round skylight.">
-              <figcaption>Futurescape</figcaption>
-            </figure>
+            <div class="gallery-strip" id="environment-images" role="region" aria-label="Environment images" tabindex="0">
+              <figure class="project-still aperture-extra">
+                <img data-aperture-baffle src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef.">
+                <figcaption>Oceanarium</figcaption>
+              </figure>
+              <figure class="project-still">
+                <img data-aperture-baffle src="radiance/quest-loft.webp" width="720" height="405" loading="lazy" decoding="async" alt="An open-air living space with a curved blue sofa and a sculpted stone wall.">
+                <figcaption>Loft</figcaption>
+              </figure>
+              <figure class="project-still">
+                <img data-aperture-baffle src="radiance/quest-cascadia.webp" width="720" height="405" loading="lazy" decoding="async" alt="A pale terrace and circular seating area overlook green cliffs and waterfalls.">
+                <figcaption>Cascadia</figcaption>
+              </figure>
+              <figure class="project-still">
+                <img data-aperture-baffle src="radiance/quest-futurescape.webp" width="720" height="405" loading="lazy" decoding="async" alt="A curved blue-lit walkway leads through an interior with a round skylight.">
+                <figcaption>Futurescape</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <img data-aperture-baffle src="radiance/abstraction.webp" width="720" height="405" loading="lazy" decoding="async" alt="Mint ribbons curl across a pastel landscape beneath a dark orb.">
+                <figcaption>Abstraction</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <img data-aperture-baffle src="radiance/blue-hill-gold-mine.webp" width="720" height="405" loading="lazy" decoding="async" alt="Warm storefront lights frame a clock tower on a mining town’s main street at night.">
+                <figcaption>Blue Hill Gold Mine</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <img data-aperture-baffle src="radiance/lakeside-peak.webp" width="720" height="405" loading="lazy" decoding="async" alt="A granite peak rises above a pine-lined lake.">
+                <figcaption>Lakeside Peak</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <img data-aperture-baffle src="radiance/storybook.webp" width="720" height="405" loading="lazy" decoding="async" alt="Sculpted arches surround a leafy courtyard under a giant tree.">
+                <figcaption>Storybook</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <img data-aperture-baffle src="radiance/great-sand-sea.webp" width="720" height="405" loading="lazy" decoding="async" alt="A horned colossus towers above red tents in a desert camp.">
+                <figcaption>The Great Sand Sea</figcaption>
+              </figure>
+            </div>
+            <div class="gallery-scrollbar aperture-extra" hidden>
+              <span class="gallery-scroll-track" data-aperture-baffle aria-hidden="true"></span>
+              <span class="gallery-scroll-thumb" data-aperture-baffle aria-hidden="true"></span>
+              <input id="environment-scroll" type="range" min="0" max="100" value="0" aria-label="Scroll environment images" aria-controls="environment-images">
+            </div>
           </div>
         </article>
       </div>

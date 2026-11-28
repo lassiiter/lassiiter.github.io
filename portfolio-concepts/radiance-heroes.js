@@ -27,7 +27,9 @@
     const requested = new URLSearchParams(location.search).get("hero");
     const aperture = document.body.dataset.layout === "aperture";
     const study = aperture && studies.find(option => option.id === requested);
-    document.body.toggleAttribute("data-shadow-mask", aperture && (!study || Boolean(study.shadowMask)));
+    const caustic = aperture && !study && Boolean(window.createApertureCaustic);
+    document.body.toggleAttribute("data-caustic-hero", caustic);
+    document.body.toggleAttribute("data-shadow-mask", aperture && !caustic && (!study || Boolean(study.shadowMask)));
     if (!study && !window.radianceHeroStudy) return;
     if (!study) {
       delete document.body.dataset.hero;

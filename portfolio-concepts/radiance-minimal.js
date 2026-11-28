@@ -23,6 +23,24 @@
   const navContact = document.querySelector(".mast [data-contact-label]");
   const footerContact = document.querySelector(".foot [data-contact-label]");
   const apertureLights = document.querySelectorAll("[data-aperture-light]");
+  const galleryStrip = document.querySelector("#environment-images");
+  const galleryScroll = document.querySelector("#environment-scroll");
+  const galleryScrollbar = galleryScroll.parentElement;
+
+  function updateGalleryScrollbar() {
+    const { clientWidth, scrollWidth, scrollLeft } = galleryStrip;
+    const overflow = scrollWidth - clientWidth;
+    const active = document.body.dataset.layout === "aperture" && clientWidth > 0 && overflow > 0;
+    galleryScrollbar.hidden = !active;
+    galleryStrip.classList.toggle("has-gallery-scrollbar", active);
+    if (!active) return;
+
+    const fraction = Math.min(1, Math.max(0, scrollLeft / overflow));
+    const thumbWidth = Math.min(clientWidth, Math.max(24, clientWidth * clientWidth / scrollWidth));
+    galleryScrollbar.style.setProperty("--gallery-thumb-width", `${thumbWidth}px`);
+    galleryScrollbar.style.setProperty("--gallery-thumb-left", `${(clientWidth - thumbWidth) * fraction}px`);
+    galleryScroll.value = String(Math.round(fraction * 100));
+  }
 
   function layoutFromURL() {
     const requested = new URLSearchParams(location.search).get("layout");
@@ -46,6 +64,7 @@
       if (id === layout.id) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
+    updateGalleryScrollbar();
     if (nextPalette) window.applyRadiancePalette?.(layout.palette);
     window.dispatchEvent(new Event("radiance-layout-change"));
   }
@@ -74,6 +93,13 @@
     item.append(link);
     list.append(item);
   }
+  galleryScroll.addEventListener("input", () => {
+    const overflow = galleryStrip.scrollWidth - galleryStrip.clientWidth;
+    galleryStrip.scrollLeft = galleryScroll.valueAsNumber * overflow / 100;
+    updateGalleryScrollbar();
+  });
+  galleryStrip.addEventListener("scroll", updateGalleryScrollbar, { passive: true });
+  new ResizeObserver(updateGalleryScrollbar).observe(galleryStrip);
   picker.hidden = false;
   showLayout(layoutFromURL());
   window.addEventListener("popstate", () => {
