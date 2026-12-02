@@ -1,351 +1,489 @@
-<!DOCTYPE html><html lang="en"><head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Tristan Lassiter | Staff Technical Artist</title>
-    <meta name="description" content="Tristan Lassiter, Staff Technical Artist at Meta Reality Labs. Real-time graphics, content pipelines, VR, and open-source tools.">
-    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.1/css/all.css" integrity="sha384-fnmOCqbTlWIlj8LyTjo7mOUStjsKC4pOpQbqyi7RrhN7udi9RwhKkMHpvLbHG9Sr" crossorigin="anonymous">
-    <link rel="stylesheet" href="index.css">
-    <style>
-      #profile {
-        background-color: #263534;
-      }
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tristan Lassiter · Staff Technical Artist</title>
+  <meta name="description" content="Tristan Lassiter, Staff Technical Artist at Meta Reality Labs. Real-time rendering, USD pipelines, and AI-driven 3D workflows. Page light and shadow are rendered live with WebGL 2 Radiance Cascades.">
+  <meta name="theme-color" content="#0d1119">
+  <link rel="canonical" href="https://lassiiter.github.io/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lassiiter.github.io/">
+  <meta property="og:title" content="Tristan Lassiter · Staff Technical Artist">
+  <meta property="og:description" content="Staff Technical Artist at Meta Reality Labs leading technical direction across real-time rendering, USD pipelines, and AI-driven 3D workflows.">
+  <meta property="og:image" content="https://lassiiter.github.io/radiance/quest-oceanarium.webp">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="810">
+  <meta property="og:image:alt" content="Quest Home Oceanarium VR environment by Meta Reality Labs">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Tristan Lassiter · Staff Technical Artist">
+  <meta name="twitter:description" content="Staff Technical Artist at Meta Reality Labs leading technical direction across real-time rendering, USD pipelines, and AI-driven 3D workflows.">
+  <meta name="twitter:image" content="https://lassiiter.github.io/radiance/quest-oceanarium.webp">
+  <link rel="stylesheet" href="radiance-portfolio.css?v=release-4">
+  <link rel="stylesheet" href="radiance-minimal.css?v=release-14">
+  <link rel="stylesheet" href="environment-gallery.css?v=release-3">
+  <script src="radiance-webgl.js?v=release-2" fetchpriority="high" defer></script>
+  <script src="radiance-color-studies.js?v=release-2" fetchpriority="high" defer></script>
+  <script src="radiance-flock.js?v=release-6" fetchpriority="high" defer></script>
+  <script src="radiance-portfolio.js?v=release-6" fetchpriority="high" defer></script>
+  <script src="radiance-minimal.js?v=release-1" defer></script>
+  <script src="environment-gallery.js?v=release-2" defer></script>
+</head>
+<body id="top" data-layout="aperture" data-layout-palette="prism">
+  <div id="radiance-world" aria-hidden="true"><canvas id="radiance-page" hidden></canvas></div>
+  <div class="probe-seam" id="probe-seam" aria-hidden="true" hidden><span>‹ ›</span></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap mast">
+    <nav aria-label="Portfolio">
+      <a href="#professional">Professional work</a>
+      <a href="#projects">Projects</a>
+      <a href="#experience">Experience</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </header>
 
-      #username h1 {
-        font-size: 24px;
-        margin: 0;
-      }
-
-      #display h2 {
-        font-family: "Questrial", sans-serif;
-        font-size: clamp(2rem, 4vw, 3.125rem);
-        margin: 0 0 1.5rem;
-      }
-
-      #profile-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem 1rem;
-      }
-
-      #profile-links a {
-        color: inherit;
-        text-underline-offset: 0.2em;
-      }
-
-      .intro {
-        font-size: 1.125rem;
-        line-height: 1.55;
-        margin: 3vh 0 0;
-        max-width: 58ch;
-      }
-
-      .shadle-link {
-        color: #42484b;
-        margin: 0 0 1.25rem;
-      }
-
-      .shadle-link a {
-        color: var(--text-color);
-        font-weight: 600;
-        text-underline-offset: 0.2em;
-      }
-
-      #professional-work,
-      #skills,
-      #education {
-        padding: 4vh 0;
-      }
-
-      .portfolio-grid .role {
-        color: #50565a;
-        font-size: 0.9375rem;
-        line-height: 1.45;
-        margin: 0.25rem 0 0;
-      }
-
-      .portfolio-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1.25rem;
-        margin-left: 0;
-      }
-
-      #professional-work .portfolio-grid {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0.875rem;
-      }
-
-      .experience-heading {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 0.375rem 1.25rem;
-      }
-
-      .experience-date {
-        flex-shrink: 0;
-        color: #50565a;
-        font-size: 0.875rem;
-        font-variant-numeric: tabular-nums;
-        margin: 0;
-      }
-
-      .portfolio-grid > a {
-        width: auto;
-      }
-
-      .portfolio-grid section {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 1.125rem 1.25rem;
-        width: 100%;
-      }
-
-      .portfolio-grid > section:hover {
-        border-color: rgb(0 0 0 / 8%);
-        box-shadow: none;
-        cursor: auto;
-        transform: none;
-      }
-
-      .portfolio-grid .section_title {
-        line-height: 1.25;
-        margin: 0;
-        padding: 0;
-      }
-
-      .portfolio-grid .about_section {
-        color: #42484b;
-        font-family: inherit;
-        font-size: 1rem;
-        font-weight: 400;
-        line-height: 1.6;
-        margin: 0.625rem 0 0;
-        max-width: 72ch;
-      }
-
-      .portfolio-grid .bottom_section {
-        margin: 0.75rem 0 0;
-      }
-
-      .portfolio-grid .bottom_section a {
-        color: inherit;
-        display: inline;
-        text-decoration: underline;
-        width: auto;
-      }
-
-      @media (max-width: 800px) {
-        #profile {
-          height: auto;
-          min-height: 45vh;
-        }
-
-        #profile-links {
-          justify-content: center;
-        }
-
-        .portfolio-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      @media (max-width: 520px) {
-        .experience-heading {
-          flex-direction: column;
-          align-items: flex-start;
-        }
-      }
-    </style>
-  <link rel="icon" href="https://avatars.githubusercontent.com/u/50963416?v=4" type="image/png"></head>
-
-  <body>
-    <header id="profile">
-      <div id="profile_img" style="background: url(https://avatars.githubusercontent.com/u/50963416?v=4) center;"></div>
-      <div id="username">
-        <h1>Tristan Lassiter</h1>
+  <main class="wrap" id="main">
+    <section class="opening" aria-labelledby="intro">
+      <div class="optics-hero">
+        <div class="optics-stage">
+          <div class="intro">
+            <div>
+              <p class="role-name">Staff Technical Artist</p>
+              <h1 id="intro"><span>Tristan</span> <span>Lassiter</span></h1>
+            </div>
+            <div class="intro-summary">
+              <p>I lead technical direction across real-time rendering, USD pipelines, and AI-driven 3D workflows.</p>
+            </div>
+          </div>
+        </div>
       </div>
-      <div id="userbio">Staff Technical Artist<br>Meta Reality Labs</div>
-      <div id="about">
-        <span><i class="fab fa-linkedin-in" aria-hidden="true"></i> <a href="https://www.linkedin.com/in/tristan-lassiter">LinkedIn</a></span>
-        <span><i class="fas fa-palette" aria-hidden="true"></i> <a href="https://lassiter.artstation.com/">ArtStation</a></span>
-        <span><i class="fab fa-github" aria-hidden="true"></i> <a href="https://github.com/lassiiter">GitHub</a></span>
+    </section>
+
+    <section class="section" id="professional" aria-labelledby="professional-title">
+      <div class="partition" aria-hidden="true"><i data-baffle></i><i data-baffle data-reflector="amethyst"></i><i data-emitter="violet"></i></div>
+      <i class="aperture-extra scene-glass" data-scene-glass="lime" data-angle=".42" aria-hidden="true"></i>
+      <i class="aperture-extra scene-glass flight-glass" data-scene-glass="violet" data-angle="-.32" aria-hidden="true"></i>
+      <i class="aperture-extra scene-glass flight-glass-secondary" data-scene-glass="cyan" data-angle=".31" aria-hidden="true"></i>
+      <i class="aperture-extra flight-wall" data-aperture-baffle aria-hidden="true"></i>
+      <i class="aperture-extra flight-wall flight-wall-secondary" data-aperture-baffle aria-hidden="true"></i>
+      <h2 id="professional-title"><span data-light-text="cyan" data-aperture-light>Professional work</span></h2>
+      <div class="entries professional-list">
+        <article class="project">
+          <div class="professional-copy">
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <p class="role-name">Meta Reality Labs / Standalone VR</p>
+            <h3><span data-light-text="cyan">Quest Home Environments</span></h3>
+            <p>Led technical art for Meta Quest Home, shipping 5 flagship environments for Meta Connect 2025 on the Horizon Engine alongside 10+ prior Quest environments.</p>
+            <ul class="work-points">
+              <li><strong>Proprietary engine pipelines:</strong> Served as technical authority for the new Horizon Engine’s shader and USD asset ingestion systems—architecting material workflows from scratch alongside Unreal tooling for hundreds of external vendor artists.</li>
+              <li><strong>Shader-driven transitions:</strong> Engineered the cross-environment shader transition system driving seamless real-time environment swaps across the Connect 2025 showcase.</li>
+              <li><strong>Standalone VR performance:</strong> Owned end-to-end GPU, CPU, memory, and disk profiling via RenderDoc and OVRMetrics to preserve OS-level frame-time headroom on mobile silicon.</li>
+            </ul>
+          </div>
+          <div class="quest-gallery professional-media">
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <figure class="project-still gallery-lead featured-keynote">
+              <div class="featured-keynote-frame" id="featured-keynote-media" data-aperture-baffle>
+                <a class="featured-keynote-play" href="https://www.youtube.com/watch?v=D97ILdUbYww&amp;t=4137s" data-video-src="radiance/keynotes/mark-zuckerberg.mp4" target="_blank" rel="noopener" aria-label="Play Mark Zuckerberg’s Immersive Home clip">
+                  <img src="radiance/environments/meta-connect-2025-poster.webp" width="1949" height="1098" fetchpriority="high" decoding="async" alt="Mark Zuckerberg presenting Meta Quest Immersive Home on stage at Connect 2025.">
+                  <span class="featured-keynote-icon" aria-hidden="true"></span>
+                  <span class="featured-keynote-service" aria-hidden="true">Play keynote</span>
+                </a>
+              </div>
+              <figcaption>
+                <span class="featured-keynote-caption">
+                  <span class="featured-keynote-speaker" aria-live="polite">Mark Zuckerberg · Connect 2025</span>
+                  <button class="featured-keynote-switch" type="button" aria-controls="featured-keynote-media" aria-label="Switch to Andrew Bosworth’s keynote clip" title="Switch to Andrew Bosworth" hidden></button>
+                </span>
+                <a class="featured-keynote-watch" href="https://www.youtube.com/watch?v=D97ILdUbYww&amp;t=4137s" target="_blank" rel="noopener">Watch on YouTube</a>
+              </figcaption>
+            </figure>
+            <div class="gallery-strip" id="environment-images" role="region" aria-label="Environment images" tabindex="0">
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-environment="oceanarium" aria-haspopup="dialog" aria-label="View Oceanarium images">
+                  <img data-aperture-baffle src="radiance/quest-oceanarium.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A curved wooden staircase rises beside a coral reef.">
+                </button>
+                <figcaption>Oceanarium</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-environment="loft" aria-haspopup="dialog" aria-label="View Loft images">
+                  <img data-aperture-baffle src="radiance/quest-loft.webp" width="720" height="405" loading="lazy" decoding="async" alt="An open-air living space with a curved blue sofa and a sculpted stone wall.">
+                </button>
+                <figcaption>Loft</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-environment="cascadia" aria-haspopup="dialog" aria-label="View Cascadia images">
+                  <img data-aperture-baffle src="radiance/quest-cascadia.webp" width="720" height="405" loading="lazy" decoding="async" alt="A pale terrace and circular seating area overlook green cliffs and waterfalls.">
+                </button>
+                <figcaption>Cascadia</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-environment="futurescape" aria-haspopup="dialog" aria-label="View Futurescape images">
+                  <img data-aperture-baffle src="radiance/quest-futurescape.webp" width="720" height="405" loading="lazy" decoding="async" alt="A curved blue-lit walkway leads through an interior with a round skylight.">
+                </button>
+                <figcaption>Futurescape</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="loft-valley" aria-haspopup="dialog" aria-label="View Loft Valley images">
+                  <span class="environment-image-crop" data-matte="valley-terrace-view" data-aperture-baffle>
+                    <img src="radiance/environments/loft/valley-terrace-view-thumb.webp" width="288" height="135" loading="lazy" decoding="async" alt="The Loft terrace looks out over a mountain valley.">
+                  </span>
+                </button>
+                <figcaption>Loft · Valley</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="loft-midnight" aria-haspopup="dialog" aria-label="View Loft Midnight images">
+                  <span class="environment-image-crop" data-matte="midnight-terrace-view" data-aperture-baffle>
+                    <img src="radiance/environments/loft/midnight-terrace-view-thumb.webp" width="288" height="138" loading="lazy" decoding="async" alt="The Loft terrace overlooks a mountain landscape at night.">
+                  </span>
+                </button>
+                <figcaption>Loft · Midnight</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="loft-ocean" aria-haspopup="dialog" aria-label="View Loft Ocean images">
+                  <span class="environment-image-crop" data-matte="oceanarium-terrace-view" data-aperture-baffle>
+                    <img src="radiance/environments/loft/oceanarium-terrace-view-thumb.webp" width="288" height="132" loading="lazy" decoding="async" alt="The Loft terrace looks out over an underwater reef.">
+                  </span>
+                </button>
+                <figcaption>Loft · Ocean</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="abstraction" aria-haspopup="dialog" aria-label="View Abstraction images">
+                  <img data-aperture-baffle src="radiance/abstraction.webp" width="720" height="405" loading="lazy" decoding="async" alt="Mint ribbons curl across a pastel landscape beneath a dark orb.">
+                </button>
+                <figcaption>Abstraction</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="blue-hill-gold-mine" aria-haspopup="dialog" aria-label="View Blue Hill Gold Mine images">
+                  <img data-aperture-baffle src="radiance/blue-hill-gold-mine.webp" width="720" height="405" loading="lazy" decoding="async" alt="Warm storefront lights frame a clock tower on a mining town’s main street at night.">
+                </button>
+                <figcaption>Blue Hill Gold Mine</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="lakeside-peak" aria-haspopup="dialog" aria-label="View Lakeside Peak images">
+                  <img data-aperture-baffle src="radiance/lakeside-peak.webp" width="720" height="405" loading="lazy" decoding="async" alt="A granite peak rises above a pine-lined lake.">
+                </button>
+                <figcaption>Lakeside Peak</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="storybook" aria-haspopup="dialog" aria-label="View Storybook images">
+                  <img data-aperture-baffle src="radiance/storybook.webp" width="720" height="405" loading="lazy" decoding="async" alt="Sculpted arches surround a leafy courtyard under a giant tree.">
+                </button>
+                <figcaption>Storybook</figcaption>
+              </figure>
+              <figure class="project-still aperture-extra">
+                <button class="environment-open" type="button" data-environment="great-sand-sea" aria-haspopup="dialog" aria-label="View The Great Sand Sea images">
+                  <img data-aperture-baffle src="radiance/great-sand-sea.webp" width="720" height="405" loading="lazy" decoding="async" alt="A horned colossus towers above red tents in a desert camp.">
+                </button>
+                <figcaption>The Great Sand Sea</figcaption>
+              </figure>
+            </div>
+            <div class="gallery-scrollbar aperture-extra" hidden>
+              <span class="gallery-scroll-track" data-aperture-baffle aria-hidden="true"></span>
+              <span class="gallery-scroll-thumb" data-aperture-baffle aria-hidden="true"></span>
+              <input id="environment-scroll" type="range" min="0" max="100" value="0" aria-label="Scroll environment images" aria-controls="environment-images">
+            </div>
+          </div>
+        </article>
+        <article class="project" aria-labelledby="hardware-title">
+          <div class="professional-copy">
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <p class="role-name">Meta Reality Labs / Real-Time Product Assets</p>
+            <h3 id="hardware-title"><span data-light-text="cyan">Glasses, Controllers &amp; Headsets</span></h3>
+            <p>Translated industrial CAD into real-time 3D hardware assets for Ray-Ban Meta glasses and Quest devices.</p>
+            <ul class="work-points">
+              <li><strong>Materials &amp; specs:</strong> Owned outsourcing requirements and calibrated PBR shaders—including clearcoat and optical lens transmission—for product visualization and interactive playback.</li>
+              <li><strong>Ecosystem delivery:</strong> Shipped production hand, controller, and headset assets internally and externally to third-party Unity and Unreal developers.</li>
+            </ul>
+          </div>
+          <div class="hardware-gallery professional-media">
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <figure class="project-still hardware-lead">
+              <div class="glasses-viewer-stage is-loading" id="glasses-stage">
+                <model-viewer id="glasses-viewer" data-aperture-baffle camera-controls touch-action="pan-y" loading="lazy"
+                  camera-orbit="24deg 81deg 94%" field-of-view="30deg" exposure=".9" tone-mapping="neutral" shadow-intensity=".65"
+                  environment-image="radiance/hardware/glasses/studio.hdr" interaction-prompt="none"
+                  alt="Shiny transparent Wayfarer Gen 1 glasses"></model-viewer>
+                <span class="glasses-viewer-hint" id="glasses-status" role="status">Loading 3D viewer…</span>
+              </div>
+              <figcaption class="glasses-viewer-controls">
+                <label>Wayfarer
+                  <select id="glasses-model" aria-label="Wayfarer model" disabled>
+                    <option value="radiance/hardware/glasses/wayfarer-gen1-shiny-transparent.glb?v=draco" data-orbit="24deg 81deg 94%" data-environment="radiance/hardware/glasses/studio.hdr">Gen 1 · Shiny Transparent</option>
+                    <!-- Studio Wizja 02 by Poly Haven, CC0. https://polyhaven.com/a/studio_wizja_02 -->
+                    <option value="radiance/hardware/glasses/wayfarer-gen2-shiny-black.glb?v=draco" data-orbit="32deg 82deg 94%" data-environment="radiance/hardware/glasses/studio-wizja-02-1k.hdr">Gen 2 · Shiny Black</option>
+                  </select>
+                </label>
+              </figcaption>
+            </figure>
+            <figure class="project-still">
+              <button class="environment-open" type="button" data-gallery="vr-hardware" data-gallery-photo="headset-and-controllers-overhead" aria-haspopup="dialog" aria-label="Open the controller renders">
+                <span class="hardware-controller-crop" data-aperture-baffle>
+                  <img src="radiance/hardware/headset-and-controllers-overhead.webp" width="1800" height="1200" loading="lazy" decoding="async" alt="Two white motion controllers with black thumbsticks and buttons.">
+                </span>
+              </button>
+              <figcaption>Controllers</figcaption>
+            </figure>
+            <figure class="project-still">
+              <button class="environment-open" type="button" data-gallery="vr-hardware" data-gallery-photo="headset-three-quarter-view" aria-haspopup="dialog" aria-label="Open the headset renders">
+                <img data-aperture-baffle src="radiance/hardware/headset-three-quarter-view.webp" width="1800" height="1800" loading="lazy" decoding="async" alt="Three-quarter view of a white VR headset with its adjustable head strap.">
+              </button>
+              <figcaption>Headsets</figcaption>
+            </figure>
+          </div>
+        </article>
       </div>
-      <nav id="profile-links" aria-label="Portfolio sections">
-        <a href="#professional-work">Experience</a>
-        <a href="#work">Projects</a>
-        <a href="#skills">Skills</a>
-        <a href="#education">Education</a>
-      </nav>
+    </section>
+
+    <section class="section" id="projects" aria-labelledby="projects-title">
+      <div class="partition" aria-hidden="true"><i data-baffle></i><i data-baffle data-reflector="cobalt"></i><i data-emitter="cyan"></i></div>
+      <i class="aperture-extra scene-glass" data-scene-glass="cyan" data-angle="-.35" aria-hidden="true"></i>
+      <i class="aperture-extra scene-glass flight-glass" data-scene-glass="peach" data-angle=".27" aria-hidden="true"></i>
+      <i class="aperture-extra scene-glass flight-glass-secondary" data-scene-glass="lime" data-angle="-.46" aria-hidden="true"></i>
+      <i class="aperture-extra flight-wall" data-aperture-baffle aria-hidden="true"></i>
+      <i class="aperture-extra flight-wall flight-wall-secondary" data-aperture-baffle aria-hidden="true"></i>
+      <h2 id="projects-title"><span data-light-text="peach" data-aperture-light>Projects</span></h2>
+      <div class="entries project-list">
+        <article class="project project-with-still">
+          <div data-project-image-reference>
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <p class="role-name">C++ / Unreal Engine / Blender</p>
+            <h3><span data-light-text="peach">Geometry Nodes Bridge</span></h3>
+            <p>Preview and bake procedural Blender assets inside Unreal Editor through a shared Blender worker.</p>
+            <a href="https://github.com/lassiiter/blender-geometry-nodes-to-unreal" target="_blank" rel="noopener">View the source</a>
+          </div>
+          <figure class="project-still">
+            <button class="environment-open" type="button" data-project-gallery aria-haspopup="dialog" aria-label="View Geometry Nodes Bridge media">
+              <img data-aperture-baffle src="radiance/geometry-nodes-preview.webp" width="960" height="475" loading="lazy" decoding="async" alt="A procedural wooden hut in the Unreal viewport beside the Geometry Nodes Bridge controls.">
+              <video class="project-preview-video" data-preview-src="radiance/projects/geometry-loop.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+            </button>
+            <figcaption>Live preview in Unreal Editor</figcaption>
+            <template data-project-media>
+              <video src="radiance/projects/geometry-overview.mp4" poster="radiance/projects/geometry-overview-poster.webp" aria-label="Geometry Nodes Bridge overview"></video>
+              <video src="radiance/projects/geometry-preview.mp4" poster="radiance/projects/geometry-preview-poster.webp" aria-label="Live cooking in Unreal Editor"></video>
+              <video src="radiance/projects/geometry-workflow.mp4" poster="radiance/projects/geometry-workflow-poster.webp" aria-label="Procedural building preview in Unreal Editor"></video>
+              <video src="radiance/projects/geometry-baking.mp4" poster="radiance/projects/geometry-baking-poster.webp" aria-label="Baking Geometry Nodes output"></video>
+              <img src="radiance/projects/geometry-testing.webp" width="1134" height="733" alt="Automated tests in Unreal Editor">
+            </template>
+          </figure>
+        </article>
+        <article class="project project-with-still">
+          <div>
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <p class="role-name">Unreal Engine / C++</p>
+            <h3><span data-light-text="violet">Texture Graph Material Bridge</span></h3>
+            <p>Connects Unreal Texture Graph outputs to materials, refreshes linked materials on save, and adds nodes for procedural texture authoring.</p>
+            <a href="https://github.com/lassiiter/unreal-texture-graph-to-material" target="_blank" rel="noopener">View the source</a>
+          </div>
+          <figure class="project-still">
+            <button class="environment-open" type="button" data-project-gallery aria-haspopup="dialog" aria-label="View Texture Graph Material Bridge media">
+              <img data-aperture-baffle src="radiance/projects/texture-loop-poster.webp" width="640" height="360" loading="lazy" decoding="async" alt="Unreal Editor showing the Texture Graph Material Bridge workflow.">
+              <video class="project-preview-video" data-preview-src="radiance/projects/texture-loop.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+            </button>
+            <figcaption>Texture Graph in Unreal Editor</figcaption>
+            <template data-project-media>
+              <video src="radiance/projects/texture-overview.mp4" poster="radiance/projects/texture-overview-poster.webp" aria-label="Texture Graph Material Bridge overview"></video>
+            </template>
+          </figure>
+        </article>
+        <article class="project project-with-still">
+          <div>
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <p class="role-name">ComfyUI / Python</p>
+            <h3><span data-light-text="cyan">ComfyUI Sapiens2</span></h3>
+            <p>Custom ComfyUI nodes for human pose estimation, body-part segmentation, surface normals, and 3D pointmaps using Meta’s Sapiens2 models.</p>
+            <a href="https://github.com/lassiiter/comfyui-sapiens2" target="_blank" rel="noopener">View the source</a>
+          </div>
+          <figure class="project-still project-still-contain">
+            <button class="environment-open" type="button" data-project-gallery aria-haspopup="dialog" aria-label="View ComfyUI Sapiens2 media">
+              <img data-aperture-baffle src="radiance/projects/comfy-workflow.webp" width="1470" height="523" loading="lazy" decoding="async" alt="A ComfyUI node graph showing Sapiens2 inference and output previews.">
+            </button>
+            <figcaption>Sapiens2 workflow in ComfyUI</figcaption>
+            <template data-project-media>
+              <img src="radiance/projects/comfy-pose.webp" width="1567" height="635" alt="ComfyUI workflow for Sapiens2 pose estimation">
+            </template>
+          </figure>
+        </article>
+        <article class="project compact-project">
+          <div>
+            <i class="row-edge aperture-extra" data-aperture-baffle aria-hidden="true"></i>
+            <p class="role-name">WebGL 2 / GLSL / JavaScript</p>
+            <h3><span data-light-text="peach" data-aperture-light>Portfolio Website</span></h3>
+            <p>Zero-dependency WebGL 2 2D Radiance Cascades GI, multi-bounce lighting, and Draco glTF viewer powering this site — optimized from ~30s cold shader loads to under 2s via split MRT passes and parallel compilation.</p>
+            <div class="project-actions">
+              <a href="https://github.com/lassiiter/lassiiter.github.io" target="_blank" rel="noopener">View the source</a>
+              <button type="button" class="project-action" data-rc-inspect-trigger aria-pressed="false" hidden>Inspect live probes</button>
+            </div>
+          </div>
+          <figure class="project-still aperture-extra project-still-live">
+            <div class="light-chamber mini-chamber" aria-label="Interactive live Radiance Cascades lighting scene. Move pointer or click inside to pin a light.">
+              <i class="baffle mini-wall-a" data-baffle aria-hidden="true"></i>
+              <i class="baffle mini-wall-b" data-baffle aria-hidden="true"></i>
+              <i class="baffle mini-shelf" data-baffle data-reflector="cobalt" aria-hidden="true"></i>
+              <i class="baffle mini-wall-c" data-baffle aria-hidden="true"></i>
+              <i class="mini-glass mini-glass-warm" data-scene-glass="peach" data-angle="-.34" aria-hidden="true"></i>
+              <i class="mini-glass mini-glass-mid" data-scene-glass="rose" data-angle=".36" aria-hidden="true"></i>
+              <i class="mini-glass mini-glass-cool" data-scene-glass="cyan" data-angle="-.38" aria-hidden="true"></i>
+            </div>
+            <figcaption>Live scene · Move pointer or click inside to pin a light</figcaption>
+          </figure>
+        </article>
+        <article class="project compact-project">
+          <div>
+            <i class="row-edge aperture-extra" data-aperture-baffle aria-hidden="true"></i>
+            <p class="role-name">Godot / C# / HLSL / GLSL</p>
+            <h3><span data-light-text="violet" data-aperture-light>Duelyst II</span></h3>
+            <p>Contributed front-end development and real-time shaders to the official remake of the competitive tactics card game, helping power its $142k Kickstarter and beta launch.</p>
+            <a href="https://store.steampowered.com/app/2004320/Duelyst_II/" target="_blank" rel="noopener">View on Steam</a>
+          </div>
+          <figure class="project-still aperture-extra">
+            <button class="environment-open" type="button" data-project-gallery aria-haspopup="dialog" aria-label="View Duelyst II media">
+              <img data-aperture-baffle src="radiance/projects/duelyst-loop-poster.webp" width="960" height="540" loading="lazy" decoding="async" alt="Duelyst II game client showing player mana bars, card hand, targeting indicator, and tactics board.">
+              <video class="project-preview-video" data-preview-src="radiance/projects/duelyst-loop.mp4?v=release-2" muted loop playsinline preload="none" aria-hidden="true"></video>
+            </button>
+            <figcaption>Game client and battle VFX in Duelyst II</figcaption>
+            <template data-project-media>
+              <video src="radiance/projects/duelyst-teaser.mp4" poster="radiance/projects/duelyst-teaser-poster.webp" aria-label="Duelyst II Teaser Trailer"></video>
+              <video src="radiance/projects/duelyst-trailer.mp4" poster="radiance/projects/duelyst-trailer-poster.webp" aria-label="Duelyst II Beta Launch Trailer"></video>
+              <img src="radiance/projects/duelyst-crimson-monolith.webp" width="1440" height="810" alt="Crimson monolith arena with spell targeting UI and card hand">
+              <img src="radiance/projects/duelyst-emerald-shrine.webp" width="1440" height="810" alt="Emerald shrine arena with mana orbs and board combat">
+              <img src="radiance/projects/duelyst-stone-citadel.webp" width="1440" height="810" alt="Stone ruin arena with radial spell rune VFX">
+              <img src="radiance/projects/duelyst-storm-arena.webp" width="1440" height="810" alt="Storm arena with fire strike VFX and combat aura">
+              <img src="radiance/projects/duelyst-frost-sanctum.webp" width="1440" height="810" alt="Frost sanctum arena with deck ring shader and tactical HUD">
+            </template>
+          </figure>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="experience" aria-labelledby="experience-title">
+      <div class="partition" aria-hidden="true"><i data-baffle></i><i data-baffle></i><i data-emitter="peach"></i></div>
+      <i class="aperture-extra scene-glass" data-scene-glass="rose" data-angle="-.28" aria-hidden="true"></i>
+      <i class="aperture-extra scene-glass flight-glass-secondary" data-scene-glass="cyan" data-angle=".38" aria-hidden="true"></i>
+      <i class="aperture-extra flight-wall" data-aperture-baffle aria-hidden="true"></i>
+      <h2 id="experience-title"><span data-light-text="peach" data-aperture-light>Experience</span></h2>
+      <dl class="entries roles">
+        <div>
+          <dt class="role-name"><i class="row-edge aperture-extra" data-aperture-baffle aria-hidden="true"></i>Meta Reality Labs<span>Since 2022</span></dt>
+          <dd>
+            <h3>Staff Technical Artist</h3>
+            <p>Lead small teams prototyping AI-assisted game-creation workflows and ML-backed art pipelines for next-generation social creators. Previously grew from Technical Artist to Technical Art Lead across Quest Home, driving cross-discipline delivery, Horizon Engine pipelines, and internal Python/Java review tools.</p>
+          </dd>
+        </div>
+        <div>
+          <dt class="role-name">Bayer<span>2019&ndash;2022</span></dt>
+          <dd>
+            <h3>Software Engineer II</h3>
+            <p>Led development of a Unity VR equipment-training platform converting engineering CAD into interactive exercises across Quest, Vive, and HoloLens. Launched the North American pilot, built React/GraphQL telemetry tooling, and mentored incoming interns.</p>
+          </dd>
+        </div>
+        <div>
+          <dt class="role-name">Polymorphic Games<span>2017&ndash;2019</span></dt>
+          <dd>
+            <h3>Technical Artist</h3>
+            <p>Built and optimized real-time environments, HLSL shaders, and World Machine terrain pipelines in Unity to ship <cite>Project Hastur</cite>.</p>
+          </dd>
+        </div>
+        <div>
+          <dt class="role-name">Fenway Group<span>2016&ndash;2017</span></dt>
+          <dd>
+            <h3>Associate Software Engineer</h3>
+            <p>Engineered internal Python and React resource-management applications and shipped the company website.</p>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="wrap foot" id="contact">
+    <div class="partition aperture-extra" aria-hidden="true"><i data-aperture-baffle></i><i data-aperture-baffle></i></div>
+    <h2><span data-light-text="violet" data-aperture-light>Contact</span></h2>
+    <nav aria-label="Contact and links">
+      <a href="mailto:tristan.lassi@gmail.com">tristan.lassi@gmail.com</a>
+      <a href="assets/Tristan%20Lassiter%20Resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a>
+      <a href="https://www.linkedin.com/in/tristan-lassiter" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://github.com/lassiiter" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://lassiter.artstation.com/" target="_blank" rel="noopener">ArtStation</a>
+    </nav>
+  </footer>
+
+  <dialog class="environment-dialog" id="environment-dialog" aria-labelledby="environment-title">
+    <header class="environment-dialog-header">
+      <h2 id="environment-title"></h2>
+      <button type="button" data-gallery-close aria-label="Close gallery" autofocus><span aria-hidden="true">×</span></button>
     </header>
-    <main id="display">
-      <p class="intro">I build graphics tools for real-time games and VR. My work spans rendering performance, USD asset pipelines, material systems, and AI-assisted creation.</p>
-      <section id="professional-work" aria-labelledby="professional-heading">
-        <h2 id="professional-heading">Professional Work</h2>
-        <div class="projects portfolio-grid">
-          <section>
-            <header class="experience-heading">
-              <div>
-                <h3 class="section_title">Meta Reality Labs</h3>
-                <p class="role">Staff Technical Artist</p>
-              </div>
-              <p class="experience-date">At Meta since 2022</p>
-            </header>
-            <p class="about_section">Lead teams prototyping AI-assisted tools for game creators. Led technical art for Quest VR environments, including five homes shipped for Meta Connect 2025. Built USD asset and material workflows. Profiled rendering performance on standalone VR headsets.</p>
-          </section>
-          <section>
-            <header class="experience-heading">
-              <div>
-                <h3 class="section_title">Duelyst II</h3>
-                <p class="role">Dream Sloth Games</p>
-              </div>
-              <p class="experience-date">2021&ndash;2023</p>
-            </header>
-            <p class="about_section">Improved the tactics game's client through UX design and shader work. Helped prepare its Kickstarter campaign and beta launch.</p>
-            <p class="bottom_section"><a href="https://store.steampowered.com/app/2004320/Duelyst_II/">Duelyst II on Steam</a></p>
-          </section>
-          <section>
-            <header class="experience-heading">
-              <div>
-                <h3 class="section_title">Bayer</h3>
-                <p class="role">Software Engineer I &amp; II / 3D Generalist</p>
-              </div>
-              <p class="experience-date">2019&ndash;2022</p>
-            </header>
-            <p class="about_section">Led development of a Unity VR training platform for Bayer Crop Science. Turned engineering CAD data into interactive equipment exercises, then launched the North American pilot.</p>
-          </section>
-          <section>
-            <header class="experience-heading">
-              <div>
-                <h3 class="section_title">Polymorphic Games</h3>
-                <p class="role">Technical Artist</p>
-              </div>
-              <p class="experience-date">2017&ndash;2019</p>
-            </header>
-            <p class="about_section">Built real-time environments, props, and shaders for Project Hastur. Optimized assets for production and streamlined the terrain workflow to speed up level iteration.</p>
-          </section>
-          <section>
-            <header class="experience-heading">
-              <div>
-                <h3 class="section_title">Fenway Group</h3>
-                <p class="role">Associate Software Engineer</p>
-              </div>
-              <p class="experience-date">2016&ndash;2017</p>
-            </header>
-            <p class="about_section">Built internal resource-management applications and shipped the company website.</p>
-          </section>
-        </div>
-      </section>
-      <section id="work" aria-labelledby="projects-heading">
-        <h2 id="projects-heading">Pinned Projects</h2>
-        <p class="shadle-link"><a href="https://lassiiter.github.io/shadle/">Play Shadle</a>, a daily GLSL shader challenge.</p>
-        <div class="projects portfolio-grid" id="work_section">
-          <a href="https://github.com/lassiiter/blender-geometry-nodes-to-unreal" target="_blank" rel="noopener">
-            <section>
-              <h3 class="section_title">Geometry Nodes Bridge</h3>
-              <p class="about_section">Preview and bake Blender Geometry Nodes assets in Unreal Editor using a shared Blender worker.</p>
-              <p class="bottom_section">C++ · Unreal Engine · Blender</p>
-            </section>
-          </a>
-          <a href="https://github.com/lassiiter/opengl-rasterizer" target="_blank" rel="noopener">
-            <section>
-              <h3 class="section_title">OpenGL Rasterizer</h3>
-              <p class="about_section">Physically based OpenGL renderer with image-based lighting and HDR tone mapping. Adjust materials live.</p>
-              <p class="bottom_section">C++ · OpenGL</p>
-            </section>
-          </a>
-          <a href="https://github.com/lassiiter/comfyui-sapiens2" target="_blank" rel="noopener">
-            <section>
-              <h3 class="section_title">ComfyUI Sapiens2</h3>
-              <p class="about_section">ComfyUI nodes for human pose estimation, body-part segmentation, surface normals, and 3D pointmaps.</p>
-              <p class="bottom_section">Python · ComfyUI</p>
-            </section>
-          </a>
-          <a href="https://github.com/lassiiter/realtime-shadow-volume-nav-mesh" target="_blank" rel="noopener">
-            <section>
-              <h3 class="section_title">Real-Time Shadow Volume NavMesh</h3>
-              <p class="about_section">Builds a Unity navigation mesh from shadowed areas. Updates in real time as lights or occluders move.</p>
-              <p class="bottom_section">C# · Unity</p>
-            </section>
-          </a>
-          <a href="https://github.com/lassiiter/unreal-texture-graph-to-material" target="_blank" rel="noopener">
-            <section>
-              <h3 class="section_title">Texture Graph Material Bridge</h3>
-              <p class="about_section">Connects Unreal Texture Graph outputs to materials. Linked materials refresh when you save the graph.</p>
-              <p class="bottom_section">C++ · Unreal Engine</p>
-            </section>
-          </a>
-          <a href="https://github.com/lassiiter/seam-carving-image-resizing" target="_blank" rel="noopener">
-            <section>
-              <h3 class="section_title">Seam Carving Image Resizing</h3>
-              <p class="about_section">Resizes images by adding or removing low-energy seams to preserve important details.</p>
-              <p class="bottom_section">Python · Image processing</p>
-            </section>
-          </a>
-        </div>
-      </section>
-      <section id="skills" aria-labelledby="skills-heading">
-        <h2 id="skills-heading">Technical Skills</h2>
-        <div class="projects portfolio-grid">
-          <section>
-            <h3 class="section_title">Graphics &amp; Engineering</h3>
-            <p class="about_section">Unreal Engine, Unity, Godot, USD, OpenGL, Vulkan, C++, C#, Python, HLSL, GLSL, RenderDoc</p>
-          </section>
-          <section>
-            <h3 class="section_title">Art &amp; Pipeline Tools</h3>
-            <p class="about_section">Blender, Maya, Substance 3D, ZBrush, Photoshop, ComfyUI, Git, Perforce</p>
-          </section>
-        </div>
-      </section>
-      <section id="education" aria-labelledby="education-heading">
-        <h2 id="education-heading">Education</h2>
-        <div class="projects portfolio-grid">
-          <section>
-            <h3 class="section_title">Georgia Institute of Technology</h3>
-            <p class="role">2020&ndash;2021</p>
-            <p class="about_section">Graduate coursework in computer science</p>
-          </section>
-          <section>
-            <h3 class="section_title">University of Idaho</h3>
-            <p class="role">2015&ndash;2019</p>
-            <p class="about_section">B.S. in Virtual Technology &amp; Design</p>
-          </section>
-        </div>
-      </section>
-      <div id="blog_section" hidden>
-        <h2>Blog.</h2>
-        <div id="blogs"></div>
+    <figure class="environment-view">
+      <div class="environment-view-picture">
+        <img class="environment-view-image" alt="">
+        <video class="environment-view-video" controls playsinline preload="metadata" hidden></video>
       </div>
-      <div id="footer">
-        <a href="https://github.com/imfunniee" target="_blank" rel="noopener">made on earth by a human</a>
-      </div>
-    </main>
-    <script src="https://code.jquery.com/jquery-3.4.1.min.js" integrity="sha256-CSXorXvZcTkaix6Yvo6HppcZGetbYMGWSFlBw8HfCJo=" crossorigin="anonymous"></script>
-    <script type="text/javascript">
-      $.getJSON("blog.json", function(blog) {
-        blog = blog || [];
-        if (blog.length == 0) {
-          return;
-        }
-        for (var i = 0; i < blog.length; i++) {
-          $("#blogs").append(`
-            <a href="./blog/${blog[i].url_title}/" target="_blank">
-                <section>
-                    <img src="./blog/${blog[i].url_title}/${blog[i].top_image}">
-                    <div class="blog_container">
-                        <div class="section_title">${blog[i].title}</div>
-                        <div class="about_section">
-                            ${blog[i].sub_title}
-                        </div>
-                    </div>
-                </section>
-            </a>
-            `);
-        }
-        document.getElementById("blog_section").hidden = false;
-      });
-    </script>
+      <figcaption class="environment-view-details">
+        <span class="environment-view-caption"></span>
+        <span class="environment-navigation" role="group" aria-label="Gallery navigation">
+          <button type="button" data-gallery-previous>Previous</button>
+          <output class="environment-count"></output>
+          <button type="button" data-gallery-next>Next</button>
+        </span>
+      </figcaption>
+    </figure>
+    <div class="environment-thumbnails" role="group" aria-label="Choose gallery media"></div>
+  </dialog>
 
-  </body>
+  <div class="light-tools" id="light-tools" role="group" aria-label="Lighting tools" hidden>
+    <p id="placement-hint" hidden>Click or tap to place a light.</p>
+    <div class="light-bar">
+      <div class="swatches" role="group" aria-label="Light color">
+        <button type="button" data-light-color="pearl" style="--swatch:#ffe4c7" aria-label="Warm white" title="Warm white" aria-pressed="true"></button>
+        <button type="button" data-light-color="cyan" style="--swatch:#5fdbff" aria-label="Ice blue" title="Ice blue" aria-pressed="false"></button>
+        <button type="button" data-light-color="violet" style="--swatch:#b49aff" aria-label="Violet" title="Violet" aria-pressed="false"></button>
+        <button type="button" data-light-color="rose" style="--swatch:#ff6da4" aria-label="Rose" title="Rose" aria-pressed="false"></button>
+        <button type="button" data-light-color="peach" style="--swatch:#ff986b" aria-label="Coral" title="Coral" aria-pressed="false"></button>
+        <button type="button" data-light-color="lime" style="--swatch:#b4ef9a" aria-label="Lime" title="Lime" aria-pressed="false"></button>
+      </div>
+      <button id="placement-toggle" type="button" aria-label="Place lights" title="Place lights" aria-pressed="false" aria-controls="placement-hint">
+        <span class="light-action-label">Place</span><span class="light-action-icon" aria-hidden="true">+</span>
+      </button>
+      <button id="clear-lights" type="button" aria-label="Clear placed lights" title="Clear placed lights" disabled>
+        <span class="light-action-label">Clear</span><span class="light-action-icon" aria-hidden="true">×</span>
+      </button>
+      <div class="light-bar-debug" id="rc-inspector" hidden>
+        <button type="button" id="rc-inspect-toggle" aria-label="Inspect Radiance Cascades probes" title="Inspect Radiance Cascades probes" aria-pressed="false" aria-controls="rc-drawer">
+          <svg class="rc-icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1" opacity=".45"/>
+            <circle cx="4.25" cy="4.25" r="1.4" fill="currentColor"/>
+            <circle cx="9.75" cy="4.25" r="1.4" fill="currentColor"/>
+            <circle cx="4.25" cy="9.75" r="1.4" fill="currentColor"/>
+            <circle cx="9.75" cy="9.75" r="1.4" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <output id="placement-status" aria-live="polite"></output>
+    <div class="rc-drawer" id="rc-drawer" hidden>
+      <div class="rc-header">
+        <span class="rc-title">Radiance Cascades</span>
+        <span class="rc-hint">Drag ‹ ›</span>
+      </div>
+      <div class="rc-drawer-row">
+        <span>Cascade</span>
+        <div class="rc-seg" role="group" aria-label="Cascade level">
+          <button type="button" data-rc-level="0" aria-pressed="false">0</button>
+          <button type="button" data-rc-level="1" aria-pressed="true">1</button>
+          <button type="button" data-rc-level="2" aria-pressed="false">2</button>
+          <button type="button" data-rc-level="3" aria-pressed="false">3</button>
+        </div>
+      </div>
+      <div class="rc-drawer-row">
+        <span>Bilinear fix</span>
+        <button type="button" class="rc-toggle" id="rc-bilinear" aria-pressed="true">Refined</button>
+      </div>
+      <div class="rc-drawer-row">
+        <span>Multi-bounce</span>
+        <button type="button" class="rc-toggle" id="rc-bounce" aria-pressed="true">On</button>
+      </div>
+    </div>
+  </div>
+  <p id="lighting-status" class="lighting-status" role="status" hidden></p>
+</body>
 </html>
