@@ -21,14 +21,14 @@
   <meta name="twitter:description" content="Staff Technical Artist at Meta Reality Labs leading technical direction across real-time rendering, USD pipelines, and AI-driven 3D workflows.">
   <meta name="twitter:image" content="https://lassiiter.github.io/radiance/quest-oceanarium.webp">
   <link rel="stylesheet" href="radiance-portfolio.css?v=release-4">
-  <link rel="stylesheet" href="radiance-minimal.css?v=release-24">
-  <link rel="stylesheet" href="environment-gallery.css?v=release-3">
-  <script src="radiance-webgl.js?v=release-2" fetchpriority="high" defer></script>
+  <link rel="stylesheet" href="radiance-minimal.css?v=release-27">
+  <link rel="stylesheet" href="environment-gallery.css?v=release-6">
+  <script src="radiance-webgl.js?v=release-4" fetchpriority="high" defer></script>
   <script src="radiance-color-studies.js?v=release-2" fetchpriority="high" defer></script>
-  <script src="radiance-flock.js?v=release-6" fetchpriority="high" defer></script>
-  <script src="radiance-portfolio.js?v=release-6" fetchpriority="high" defer></script>
+  <script src="radiance-flock.js?v=release-7" fetchpriority="high" defer></script>
+  <script src="radiance-portfolio.js?v=release-9" fetchpriority="high" defer></script>
   <script src="radiance-minimal.js?v=release-1" defer></script>
-  <script src="environment-gallery.js?v=release-2" defer></script>
+  <script src="environment-gallery.js?v=release-5" defer></script>
 </head>
 <body id="top" data-layout="aperture" data-layout-palette="prism">
   <div id="radiance-world" aria-hidden="true"><canvas id="radiance-page" hidden></canvas></div>
@@ -83,19 +83,44 @@
           </div>
           <div class="quest-gallery professional-media">
             <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <div class="immersive-home-reels" aria-label="Immersive Home system demos">
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-gallery="immersive-home" data-gallery-photo="environments" aria-haspopup="dialog" aria-label="Watch Switchable Vistas video">
+                  <img data-aperture-baffle src="radiance/environments/immersive-home/environments-poster.webp" width="960" height="400" fetchpriority="high" decoding="async" alt="Immersive Home switching between panoramic Quest Home vistas.">
+                  <video class="project-preview-video" data-preview-src="radiance/environments/immersive-home/environments-loop.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+                </button>
+                <figcaption>Switchable Vistas</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-gallery="immersive-home" data-gallery-photo="home-ui" aria-haspopup="dialog" aria-label="Watch Home UI Navigation video">
+                  <img data-aperture-baffle src="radiance/environments/immersive-home/home-ui-poster.webp" width="960" height="400" fetchpriority="high" decoding="async" alt="Quest Home spatial app launcher and vista navigation UI.">
+                  <video class="project-preview-video" data-preview-src="radiance/environments/immersive-home/home-ui-loop.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+                </button>
+                <figcaption>Home UI Navigation</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-gallery="immersive-home" data-gallery-photo="spatial-panels" aria-haspopup="dialog" aria-label="Watch Spatial Panels and Shading video">
+                  <img data-aperture-baffle src="radiance/environments/immersive-home/spatial-panels-poster.webp" width="960" height="400" fetchpriority="high" decoding="async" alt="Floating browser and Instagram spatial panels with custom shading in Quest Home.">
+                  <video class="project-preview-video" data-preview-src="radiance/environments/immersive-home/spatial-panels-loop.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+                </button>
+                <figcaption>Spatial Panels &amp; Shading</figcaption>
+              </figure>
+            </div>
             <figure class="project-still gallery-lead featured-keynote">
               <div class="featured-keynote-frame" id="featured-keynote-media" data-aperture-baffle>
                 <a class="featured-keynote-play" href="https://www.youtube.com/watch?v=D97ILdUbYww&amp;t=4137s" data-video-src="radiance/keynotes/mark-zuckerberg.mp4" target="_blank" rel="noopener" aria-label="Play Mark Zuckerberg’s Immersive Home clip">
-                  <img src="radiance/environments/meta-connect-2025-poster.webp" width="1949" height="1098" fetchpriority="high" decoding="async" alt="Mark Zuckerberg presenting Meta Quest Immersive Home on stage at Connect 2025.">
+                  <img src="radiance/environments/meta-connect-2025-poster.webp" width="1949" height="1098" loading="lazy" decoding="async" alt="Mark Zuckerberg presenting Meta Quest Immersive Home on stage at Connect 2025.">
                   <span class="featured-keynote-icon" aria-hidden="true"></span>
                   <span class="featured-keynote-service" aria-hidden="true">Play keynote</span>
                 </a>
               </div>
-              <figcaption>
-                <span class="featured-keynote-caption">
-                  <span class="featured-keynote-speaker" aria-live="polite">Mark Zuckerberg · Connect 2025</span>
-                  <button class="featured-keynote-switch" type="button" aria-controls="featured-keynote-media" aria-label="Switch to Andrew Bosworth’s keynote clip" title="Switch to Andrew Bosworth" hidden></button>
-                </span>
+              <figcaption class="featured-keynote-controls">
+                <label>Connect 2025
+                  <select id="featured-keynote-select" aria-controls="featured-keynote-media" aria-label="Connect 2025 keynote clip">
+                    <option value="0">Mark Zuckerberg</option>
+                    <option value="1">Andrew Bosworth</option>
+                  </select>
+                </label>
                 <a class="featured-keynote-watch" href="https://www.youtube.com/watch?v=D97ILdUbYww&amp;t=4137s" target="_blank" rel="noopener">Watch on YouTube</a>
               </figcaption>
             </figure>
@@ -197,8 +222,9 @@
             <i class="row-edge" data-baffle aria-hidden="true"></i>
             <figure class="project-still hardware-lead">
               <div class="glasses-viewer-stage is-loading" id="glasses-stage">
-                <model-viewer id="glasses-viewer" data-aperture-baffle camera-controls touch-action="pan-y" loading="lazy"
+                <model-viewer id="glasses-viewer" data-aperture-baffle camera-controls touch-action="pan-y" loading="eager"
                   camera-orbit="24deg 81deg 94%" field-of-view="30deg" exposure=".9" tone-mapping="neutral" shadow-intensity=".65"
+                  rotation-per-second="9deg" auto-rotate-delay="0"
                   environment-image="radiance/hardware/glasses/studio.hdr" interaction-prompt="none"
                   alt="Shiny transparent Wayfarer Gen 1 glasses"></model-viewer>
                 <span class="glasses-viewer-hint" id="glasses-status" role="status">Loading 3D viewer…</span>

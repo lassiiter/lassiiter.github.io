@@ -19,12 +19,12 @@ function sizePageCanvas(canvas, width, sceneHeight) {
   canvas.style.height = `${sceneHeight}px`;
 }
 
-// Start the graphics driver as soon as the initial document is parsed without
-// forcing a pre-paint layout; canvas sizing runs once layout() measures the page.
+// Start the graphics driver right after first paint without blocking initial
+// layout; canvas sizing runs once layout() measures the page.
 const pageContext = (async () => {
   const canvas = document.querySelector("#radiance-page");
   if (!canvas || matchMedia("(forced-colors: active)").matches) return null;
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   return canvas.getContext("webgl2", { alpha: false, antialias: false });
 })();
 
@@ -68,10 +68,13 @@ async function createProgramsAsync(gl, specs) {
   const pending = specs.map(([fragment, vertexSource = vertex, feedback]) =>
     startProgram(gl, fragment, vertexSource, feedback));
   const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
-  const nextPoll = () => new Promise(resolve => setTimeout(resolve, 4));
+  const nextPoll = () => new Promise(resolve => setTimeout(resolve, 12));
   try {
     if (parallel) {
-      while (!pending.every(({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR))) {
+      let remaining = pending;
+      while (remaining.length) {
+        remaining = remaining.filter(({ program }) => !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR));
+        if (!remaining.length) break;
         await nextPoll();
         if (gl.isContextLost()) throw new Error("WebGL context lost during shader compilation");
       }
@@ -98,13 +101,27 @@ async function createProgramsAsync(gl, specs) {
 
 function uniforms(gl, compiled, values) {
   gl.useProgram(compiled.program);
-  for (const [name, [type, ...args]] of Object.entries(values)) {
-    const location = compiled.uniforms.get(name);
-    if (location) gl["uniform" + type](location, ...args);
+  const locs = compiled.uniforms;
+  for (const name in values) {
+    const location = locs.get(name);
+    if (!location) continue;
+    const spec = values[name];
+    switch (spec[0]) {
+      case "1i": gl.uniform1i(location, spec[1]); break;
+      case "1f": gl.uniform1f(location, spec[1]); break;
+      case "2i": gl.uniform2i(location, spec[1], spec[2]); break;
+      case "2f": gl.uniform2f(location, spec[1], spec[2]); break;
+      case "3f": gl.uniform3f(location, spec[1], spec[2], spec[3]); break;
+      case "4f": gl.uniform4f(location, spec[1], spec[2], spec[3], spec[4]); break;
+      case "2fv": gl.uniform2fv(location, spec[1]); break;
+      case "3fv": gl.uniform3fv(location, spec[1]); break;
+      case "4fv": gl.uniform4fv(location, spec[1]); break;
+      default: gl["uniform" + spec[0]](location, ...spec.slice(1));
+    }
   }
 }
 
-function createTarget(gl, width, height, format = gl.RGBA8, filter = gl.LINEAR) {
+function createTarget(gl, width, height, format = gl.RGBA8, filter = gl.LINEAR, check = true) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
@@ -115,7 +132,7 @@ function createTarget(gl, width, height, format = gl.RGBA8, filter = gl.LINEAR) 
   const buffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("Incomplete framebuffer");
+  if (check && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("Incomplete framebuffer");
   return { width, height, texture, buffer };
 }
 

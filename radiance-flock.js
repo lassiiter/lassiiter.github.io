@@ -127,6 +127,10 @@ function createRadianceFlock() {
 
   // Reusable scratch containers to keep hot-loop allocations minimal.
   const activeBirds = [];
+  const evolveCounts = [];
+  const evolveAvailable = [];
+  const outLights = [];
+  const SOLO_WHITE = [1, .97, .93];
   const scratchContact = { nx: 0, ny: 0, dist: 0 };
   const scratchWallContact = { nx: 0, ny: 0, dist: 0 };
   const scratchHit = { barrier: null, distance: 0 };
@@ -136,8 +140,10 @@ function createRadianceFlock() {
   const scratchAvoid = { x: 0, y: 0 };
   const scratchBank = { x: 0, y: 0 };
   const scratchWorld = { x: 0, y: 0, vx: 0, vy: 0 };
+  const scratchCursor = [0, 0];
 
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const hypot2 = (x, y) => Math.sqrt(x * x + y * y);
 
   // --- Pointer tracking ---
 
@@ -238,33 +244,41 @@ function createRadianceFlock() {
   function makeBarrier(box, angle, isGlass = false) {
     const c = angle ? Math.cos(angle) : 1;
     const s = angle ? Math.sin(angle) : 0;
-    const [, cy, w, h] = box;
-    const reachX = w * Math.abs(c) + h * Math.abs(s);
-    const reachY = w * Math.abs(s) + h * Math.abs(c);
+    const cx = box[0], cy = box[1], w = box[2], h = box[3];
+    const ac = Math.abs(c), as = Math.abs(s);
+    const reachX = w * ac + h * as;
+    const reachY = w * as + h * ac;
     return {
-      box, c, s, isGlass, reachX, reachY,
-      reach: w + h,
+      box, cx, cy, w, h, c, s, isGlass, reachX, reachY,
+      rotSum: ac + as,
+      minX: cx - reachX,
+      maxX: cx + reachX,
       minY: cy - reachY,
       maxY: cy + reachY,
     };
   }
 
   function nearBarrier(x, y, barrier, range, out) {
-    const { box: [cx, cy, w, h], c, s, reachX, reachY } = barrier;
-    const dx = x - cx, dy = y - cy;
-    if (Math.abs(dx) > reachX + range || Math.abs(dy) > reachY + range) return false;
+    const dx = x - barrier.cx, dy = y - barrier.cy;
+    const adx = dx < 0 ? -dx : dx;
+    const ady = dy < 0 ? -dy : dy;
+    if (adx > barrier.reachX + range || ady > barrier.reachY + range) return false;
+    const c = barrier.c, s = barrier.s;
     const localX = dx * c + dy * s;
     const localY = dy * c - dx * s;
-    const sideX = Math.abs(localX) - w;
-    const sideY = Math.abs(localY) - h;
-    const outsideX = Math.max(0, sideX);
-    const outsideY = Math.max(0, sideY);
-    const outside = Math.hypot(outsideX, outsideY);
-    const dist = outside + Math.min(0, Math.max(sideX, sideY));
+    const sideX = (localX < 0 ? -localX : localX) - barrier.w;
+    const sideY = (localY < 0 ? -localY : localY) - barrier.h;
+    const outsideX = sideX > 0 ? sideX : 0;
+    const outsideY = sideY > 0 ? sideY : 0;
+    const outside = (outsideX || outsideY) ? Math.sqrt(outsideX * outsideX + outsideY * outsideY) : 0;
+    const maxSide = sideX > sideY ? sideX : sideY;
+    const dist = outside + (maxSide < 0 ? maxSide : 0);
     if (dist > range) return false;
     if (out) {
-      const nx = Math.sign(localX || 1) * (outside ? outsideX / outside : Number(sideX >= sideY));
-      const ny = Math.sign(localY || 1) * (outside ? outsideY / outside : Number(sideY > sideX));
+      const signX = localX < 0 ? -1 : 1;
+      const signY = localY < 0 ? -1 : 1;
+      const nx = signX * (outside ? outsideX / outside : (sideX >= sideY ? 1 : 0));
+      const ny = signY * (outside ? outsideY / outside : (sideY > sideX ? 1 : 0));
       out.nx = nx * c - ny * s;
       out.ny = nx * s + ny * c;
       out.dist = dist;
@@ -282,41 +296,51 @@ function createRadianceFlock() {
   function firstBarrier(x, y, dx, dy, lookahead, padding, out) {
     const endX = x + dx * lookahead;
     const endY = y + dy * lookahead;
-    const minX = Math.min(x, endX), maxX = Math.max(x, endX);
-    const minY = Math.min(y, endY), maxY = Math.max(y, endY);
+    const minX = x < endX ? x : endX, maxX = x > endX ? x : endX;
+    const minY = y < endY ? y : endY, maxY = y > endY ? y : endY;
+    const maxPadY = padding * 1.4143;
     let found = false;
     let bestDist = Infinity;
     let bestBarrier = null;
-    for (let i = 0; i < activeBarriers.length; i++) {
-      const barrier = activeBarriers[i];
+    const list = activeBarriers;
+    for (let i = 0; i < list.length; i++) {
+      const barrier = list[i];
+      if (barrier.minY - maxPadY > maxY) break;
       const pad = barrier.isGlass ? padding * AVOID.glassPadScale : padding;
-      const { box: [cx, cy, w, h], c, s, reach } = barrier;
-      const extent = reach + pad;
-      if (minX > cx + extent || maxX < cx - extent || minY > cy + extent || maxY < cy - extent) continue;
+      const padBound = pad * barrier.rotSum;
+      if (barrier.maxY + padBound < minY || minX > barrier.maxX + padBound || maxX < barrier.minX - padBound) continue;
       if (nearBarrier(x, y, barrier, pad, scratchContact) &&
           dx * scratchContact.nx + dy * scratchContact.ny > .04) continue;
-      const localX = (x - cx) * c + (y - cy) * s;
-      const localY = (y - cy) * c - (x - cx) * s;
+      const c = barrier.c, s = barrier.s;
+      const ox = x - barrier.cx, oy = y - barrier.cy;
+      const localX = ox * c + oy * s;
+      const localY = oy * c - ox * s;
       const vx = dx * c + dy * s;
       const vy = dy * c - dx * s;
-      const halfWidth = w + pad;
-      const halfHeight = h + pad;
-      const zeroX = Math.abs(vx) < 1e-6;
-      const zeroY = Math.abs(vy) < 1e-6;
+      const halfWidth = barrier.w + pad;
+      const halfHeight = barrier.h + pad;
+      const zeroX = vx > -1e-6 && vx < 1e-6;
+      const zeroY = vy > -1e-6 && vy < 1e-6;
       if ((zeroX && Math.abs(localX) > halfWidth) || (zeroY && Math.abs(localY) > halfHeight)) continue;
       let tNear = 0;
       let tFar = lookahead;
       if (!zeroX) {
-        const ax = (-halfWidth - localX) / vx;
-        const bx = (halfWidth - localX) / vx;
-        tNear = Math.max(tNear, Math.min(ax, bx));
-        tFar = Math.min(tFar, Math.max(ax, bx));
+        const invX = 1 / vx;
+        const ax = (-halfWidth - localX) * invX;
+        const bx = (halfWidth - localX) * invX;
+        const lo = ax < bx ? ax : bx;
+        const hi = ax > bx ? ax : bx;
+        if (lo > tNear) tNear = lo;
+        if (hi < tFar) tFar = hi;
       }
       if (!zeroY) {
-        const ay = (-halfHeight - localY) / vy;
-        const by = (halfHeight - localY) / vy;
-        tNear = Math.max(tNear, Math.min(ay, by));
-        tFar = Math.min(tFar, Math.max(ay, by));
+        const invY = 1 / vy;
+        const ay = (-halfHeight - localY) * invY;
+        const by = (halfHeight - localY) * invY;
+        const lo = ay < by ? ay : by;
+        const hi = ay > by ? ay : by;
+        if (lo > tNear) tNear = lo;
+        if (hi < tFar) tFar = hi;
       }
       if (tNear <= tFar && tNear < bestDist) {
         found = true;
@@ -382,9 +406,9 @@ function createRadianceFlock() {
   }
 
   function avoidObstacles(agent, x, y, vx, vy, goalX, goalY, box, dt, lookahead, padding, out) {
-    const goalDistance = Math.hypot(goalX - x, goalY - y);
+    const goalDistance = hypot2(goalX - x, goalY - y);
     const desired = Math.atan2(vy, vx);
-    const speed = Math.hypot(agent.vx, agent.vy);
+    const speed = hypot2(agent.vx, agent.vy);
     const heading = speed > SPEED_EPSILON ? Math.atan2(agent.vy, agent.vx) : desired;
     const headX = Math.cos(heading), headY = Math.sin(heading);
     const hasForward = firstBarrier(x, y, headX, headY, lookahead, padding, scratchForward);
@@ -394,7 +418,7 @@ function createRadianceFlock() {
     let detour = agent.detour;
     if (detour) {
       detour.ttl -= dt;
-      if (detour.ttl <= 0 || Math.hypot(detour.x - x, detour.y - y) < AVOID.detourReachDist) detour = undefined;
+      if (detour.ttl <= 0 || hypot2(detour.x - x, detour.y - y) < AVOID.detourReachDist) detour = undefined;
     }
     const obstructionBarrier = hasToGoal ? scratchToGoal.barrier : (hasForward ? scratchForward.barrier : null);
     if (!detour && obstructionBarrier) {
@@ -411,7 +435,7 @@ function createRadianceFlock() {
     }
 
     const bearing = detour ? Math.atan2(detour.y - y, detour.x - x) : desired;
-    const reach = detour ? Math.min(lookahead, Math.hypot(detour.x - x, detour.y - y)) : lookahead;
+    const reach = detour ? Math.min(lookahead, hypot2(detour.x - x, detour.y - y)) : lookahead;
     const hasOpen = openHeading(agent, x, y, bearing, box, reach, padding, scratchDir) ||
       openHeading(agent, x, y, bearing, box, Math.min(AVOID.fallbackReach, reach), padding * AVOID.fallbackPadScale, scratchDir);
     if (!hasOpen) {
@@ -429,11 +453,14 @@ function createRadianceFlock() {
 
   function keepOutside(agent, box, list = activeBarriers) {
     const solo = Boolean(box.solo);
+    const maxClear = solo ? .0045 : AVOID.keepOutsideClearance;
     for (let i = 0; i < list.length; i++) {
       const barrier = list[i];
+      if (barrier.minY - maxClear > agent.y) break;
       const clearance = solo
         ? (barrier.isGlass ? .0025 : .0045)
         : (barrier.isGlass ? AVOID.glassClearance : AVOID.keepOutsideClearance);
+      if (barrier.maxY + clearance < agent.y) continue;
       if (!nearBarrier(agent.x, agent.y, barrier, clearance, scratchContact)) continue;
       const push = clearance - scratchContact.dist;
       agent.x += scratchContact.nx * push;
@@ -464,8 +491,8 @@ function createRadianceFlock() {
   }
 
   function bank(agent, vx, vy, dt, topSpeed, acceleration, turnRate, out) {
-    const speed = Math.hypot(agent.vx, agent.vy);
-    const requested = Math.hypot(vx, vy);
+    const speed = hypot2(agent.vx, agent.vy);
+    const requested = hypot2(vx, vy);
     const next = speed + clamp(Math.min(requested, topSpeed) - speed, -acceleration * dt, acceleration * dt);
     if (speed < SPEED_EPSILON) {
       const scale = next / Math.max(.0001, requested);
@@ -488,6 +515,7 @@ function createRadianceFlock() {
     unit = nextUnit;
     barriers = walls.map(box => makeBarrier(box, 0, false));
     for (const { box, angle } of panes) barriers.push(makeBarrier(box, angle, true));
+    barriers.sort((a, b) => a.minY - b.minY);
     activeBarriers = barriers;
 
     const origins = new Map();
@@ -623,6 +651,16 @@ function createRadianceFlock() {
       const slotsPerCopy = birds.length;
       birds.push(...connected.flatMap(([group]) => group.birds.slice(group.count)));
       flightGroups = [...groups.filter(group => !group.shared), { box: corridor, birds, school: true, slotsPerCopy }];
+    }
+    const pad = AVOID.birdLookahead + AVOID.birdPadding + .06;
+    for (const group of flightGroups) {
+      const box = group.box;
+      if (!box) { group.barriers = barriers; continue; }
+      const minX = (box.screenEdge ?? box.x) - pad;
+      const maxX = box.right + pad;
+      const minY = box.y - pad;
+      const maxY = box.y + box.h + pad;
+      group.barriers = barriers.filter(b => b.maxX >= minX && b.minX <= maxX && b.maxY >= minY && b.minY <= maxY);
     }
   }
 
@@ -1029,7 +1067,9 @@ function createRadianceFlock() {
       let hitGlass = false;
       for (let b = 0; b < activeBarriers.length; b++) {
         const barrier = activeBarriers[b];
+        if (barrier.minY - wallRange > worldY) break;
         const range = barrier.isGlass ? Math.min(nearest, wallRange * .62) : nearest;
+        if (barrier.maxY + range < worldY) continue;
         if (!nearBarrier(worldX, worldY, barrier, range, scratchContact)) continue;
         nearest = scratchContact.dist;
         scratchWallContact.nx = scratchContact.nx;
@@ -1051,13 +1091,15 @@ function createRadianceFlock() {
         ay += scratchWallContact.ny * wallPush;
       }
 
+      const peerRangeSq = MEMBER.peerRange * MEMBER.peerRange;
       let peers = 0, centerX = 0, centerY = 0, headingX = 0, headingY = 0;
       for (let j = 0; j < members.length; j++) {
         if (j === i) continue;
         const other = members[j];
         const dx = member.x - other.x, dy = member.y - other.y;
-        const separation = Math.hypot(dx, dy);
-        if (separation >= MEMBER.peerRange) continue;
+        const distSq = dx * dx + dy * dy;
+        if (distSq >= peerRangeSq) continue;
+        const separation = Math.sqrt(distSq);
         if (separation > DIST_EPSILON && hasWallContact && separation >= nearest &&
             firstBarrier(worldX, worldY, -dx / separation, -dy / separation, separation, 0, null)) continue;
         const weight = 1 - separation / MEMBER.peerRange;
@@ -1090,7 +1132,7 @@ function createRadianceFlock() {
         ay += (headingY * alignment + centerY * cohesion) * follow;
       }
 
-      const distance = Math.hypot(member.x, member.y);
+      const distance = hypot2(member.x, member.y);
       const catchup = clamp((distance - MEMBER.catchupStart) / MEMBER.catchupSpan, 0, 1);
       const tether = Math.max(0, distance - (MEMBER.tetherBase + scout * .048 + wall * .016)) *
         (9 + catchup * 13) / Math.max(.001, distance);
@@ -1104,9 +1146,10 @@ function createRadianceFlock() {
       let flee = 0;
       if (cursor) {
         const offsetX = worldX - cursor[0], offsetY = worldY - cursor[1];
-        const pointerDist = Math.hypot(offsetX, offsetY);
         const range = clamp(.15, 98 / unit, 148 / unit);
-        if (pointerDist < range) {
+        const pDistSq = offsetX * offsetX + offsetY * offsetY;
+        if (pDistSq < range * range) {
+          const pointerDist = Math.sqrt(pDistSq);
           flee = 1 - pointerDist / range;
           const strength = MEMBER.fleeStrength * flee ** STEER.fleePower;
           const side = Math.sign(member.laneBias) || 1;
@@ -1201,15 +1244,19 @@ function createRadianceFlock() {
 
   function evolveSchools(group, active, cursor, step) {
     const { box, birds } = group;
-    const counts = new Array(schoolPalette.length).fill(0);
-    for (const bird of birds) counts[bird.hue] += bird.members.length;
+    evolveCounts.length = schoolPalette.length;
+    evolveCounts.fill(0);
+    const counts = evolveCounts;
+    for (let i = 0; i < birds.length; i++) counts[birds[i].hue] += birds[i].members.length;
 
-    const available = [];
+    evolveAvailable.length = 0;
+    const available = evolveAvailable;
+    const cursorSafeSq = EVOLVE.cursorSafeRadius * EVOLVE.cursorSafeRadius;
     for (let i = 0; i < active.length; i++) {
       const bird = active[i];
       bird.hueCooldown = Math.max(0, bird.hueCooldown - step);
       if (!bird.hueCooldown && !bird.passage && bird.destinationSection === undefined &&
-          (!cursor || Math.hypot(bird.x - cursor[0], bird.y - cursor[1]) > EVOLVE.cursorSafeRadius)) {
+          (!cursor || (bird.x - cursor[0]) ** 2 + (bird.y - cursor[1]) ** 2 > cursorSafeSq)) {
         available.push(bird);
       }
     }
@@ -1247,6 +1294,7 @@ function createRadianceFlock() {
     }
 
     // Merge nearby schools or trade individual edge members.
+    const interactMaxSq = EVOLVE.interactMaxDist * EVOLVE.interactMaxDist;
     for (let i = 0; i < available.length; i++) {
       const a = available[i];
       if (a.hueCooldown || a.members.length === 0) continue;
@@ -1254,8 +1302,10 @@ function createRadianceFlock() {
         const b = available[j];
         if (b.hueCooldown || b.members.length === 0) continue;
         const dx = b.x - a.x, dy = b.y - a.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance < DIST_EPSILON || distance > EVOLVE.interactMaxDist ||
+        const distSq = dx * dx + dy * dy;
+        if (distSq > interactMaxSq) continue;
+        const distance = Math.sqrt(distSq);
+        if (distance < DIST_EPSILON ||
             !clearHeading(a.x, a.y, dx / distance, dy / distance, distance, .003, box)) continue;
         const sameHue = a.hue === b.hue;
         if (distance < EVOLVE.mergeMaxDist && a.members.length + b.members.length <= maxMembers &&
@@ -1307,15 +1357,6 @@ function createRadianceFlock() {
     return activeBirds;
   }
 
-  function filterBarriersForBand(minY, maxY) {
-    const filtered = [];
-    for (let i = 0; i < barriers.length; i++) {
-      const barrier = barriers[i];
-      if (barrier.maxY >= minY && barrier.minY <= maxY) filtered.push(barrier);
-    }
-    return filtered;
-  }
-
   function update(time, scroll, height, moving, lightReach, clustered = false) {
     const colors = window.radianceColorStudy?.flock ?? DEFAULT_PALETTE;
     if (colors !== lastPalette) {
@@ -1327,8 +1368,13 @@ function createRadianceFlock() {
     lastTime = moving ? time : undefined;
     const steps = Math.ceil(dt / SIM.substepMax);
     const step = dt / Math.max(steps, 1);
-    const cursor = pointer && [pointer[0] / unit, scroll + pointer[1] / unit];
-    const lights = [];
+    let cursor = null;
+    if (pointer) {
+      scratchCursor[0] = pointer[0] / unit;
+      scratchCursor[1] = scroll + pointer[1] / unit;
+      cursor = scratchCursor;
+    }
+    outLights.length = 0;
     schoolInView = false;
 
     for (const group of flightGroups) {
@@ -1368,8 +1414,8 @@ function createRadianceFlock() {
         }
       }
 
-      // Cull barriers to this group's vertical band for the substep loop.
-      activeBarriers = filterBarriersForBand(box.y - AVOID.birdLookahead - .05, box.y + box.h + AVOID.birdLookahead + .05);
+      // Use the pre-culled, minY-sorted barriers for this group's corridor.
+      activeBarriers = group.barriers ?? barriers;
 
       const tintBlend = 1 - Math.exp(-step * SIM.tintBlendRate);
       const energyBlend = 1 - Math.exp(-step * SIM.energyBlendRate);
@@ -1407,47 +1453,78 @@ function createRadianceFlock() {
       const bottom = scroll + height + lightReach;
       for (let b = 0; b < active.length; b++) {
         const bird = active[b];
-        const visible = hasMembers
-          ? bird.members.some(member => bird.y + member.y >= top && bird.y + member.y <= bottom)
-          : bird.y >= top && bird.y <= bottom;
+        let visible = false;
+        if (hasMembers) {
+          for (let m = 0; m < bird.members.length; m++) {
+            const my = bird.y + bird.members[m].y;
+            if (my >= top && my <= bottom) { visible = true; break; }
+          }
+        } else {
+          visible = bird.y >= top && bird.y <= bottom;
+        }
         if (!visible) continue;
-        const white = [1, .97, .93];
-        const light = { x: bird.x, y: bird.y, color: group.solo ? white : colors[bird.colorIndex % colors.length] };
+        const light = bird._light ??= { x: 0, y: 0, color: [0, 0, 0], intensity: 1, extent: 0, members: [] };
+        light.x = bird.x;
+        light.y = bird.y;
+        const defaultColor = group.solo ? SOLO_WHITE : colors[bird.colorIndex % colors.length];
         if (clustered && group.solo) {
           const energy = 1.08 * (1 + .06 * Math.sin(time * .002 + bird.phase));
           light.intensity = energy;
           light.extent = .012;
-          light.members = [{ x: bird.x, y: bird.y, color: white, energy }];
-          light.color = white;
+          const soloMember = bird._soloMember ??= { x: 0, y: 0, color: SOLO_WHITE, energy: 1 };
+          soloMember.x = bird.x;
+          soloMember.y = bird.y;
+          soloMember.energy = energy;
+          light.members.length = 1;
+          light.members[0] = soloMember;
+          light.color[0] = SOLO_WHITE[0];
+          light.color[1] = SOLO_WHITE[1];
+          light.color[2] = SOLO_WHITE[2];
         } else if (clustered) {
           let intensity = 0;
           let extent = 0;
           let r = 0, g = 0, bl = 0;
-          const outMembers = new Array(bird.members.length);
-          for (let m = 0; m < bird.members.length; m++) {
+          const outMembers = light.members;
+          const count = bird.members.length;
+          outMembers.length = count;
+          for (let m = 0; m < count; m++) {
             const member = bird.members[m];
-            const color = group.school ? member.tint : light.color;
+            const color = group.school ? member.tint : defaultColor;
             const scoutBoost = clamp(member.scoutTime / MEMBER.scoutFadeTime, 0, 1) * MEMBER.scoutGlowBoost;
             const energy = member.energy * (1 + MEMBER.pulseDepth * Math.sin(member.drift * MEMBER.pulseRate) + scoutBoost);
             intensity += energy;
-            extent = Math.max(extent, Math.hypot(member.x, member.y));
+            const mDist = hypot2(member.x, member.y);
+            if (mDist > extent) extent = mDist;
             r += color[0] * energy;
             g += color[1] * energy;
             bl += color[2] * energy;
-            outMembers[m] = { x: Math.min(box.right, bird.x + member.x), y: bird.y + member.y, color, energy };
+            const entry = member._out ??= { x: 0, y: 0, color, energy: 0 };
+            entry.x = Math.min(box.right, bird.x + member.x);
+            entry.y = bird.y + member.y;
+            entry.color = color;
+            entry.energy = energy;
+            outMembers[m] = entry;
           }
           if (intensity <= 0) continue;
           light.intensity = intensity;
           light.extent = extent;
-          light.members = outMembers;
-          light.color = [r / intensity, g / intensity, bl / intensity];
+          light.color[0] = r / intensity;
+          light.color[1] = g / intensity;
+          light.color[2] = bl / intensity;
+        } else {
+          light.color[0] = defaultColor[0];
+          light.color[1] = defaultColor[1];
+          light.color[2] = defaultColor[2];
+          light.intensity = 1;
+          light.extent = 0;
+          light.members.length = 0;
         }
-        lights.push(light);
+        outLights.push(light);
       }
     }
 
     activeBarriers = barriers;
-    return lights;
+    return outLights;
   }
 
   return {

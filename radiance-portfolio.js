@@ -11,7 +11,8 @@
   const maxShadowSpans = 8;
   const maxTitleSamples = 9;
   const maxPins = 5;
-  const maxPointLights = maxPins + 1 + (flock?.maxLights ?? 0);
+  const maxPrimaryLights = maxPins + 1;
+  const maxPointLights = maxPrimaryLights + (flock?.maxLights ?? 0);
   const maxBoidMembers = flock?.maxMembers ?? 1;
   const boidTextureWidth = maxBoidMembers * 2 + 1;
   const pointLightReach = .44;
@@ -21,6 +22,19 @@
   const maxReflectors = 3;
   const sceneGlass = document.querySelectorAll("[data-scene-glass]");
   const maxGlassPanes = Math.max(10, sceneGlass.length + 3);
+  const cullGlassCol = maxBlockers + 1;
+  // Keep row byte stride a multiple of 4 for native R16UI upload alignment.
+  const cullTexWidth = (maxBlockers + maxGlassPanes + 3) & ~1;
+  const maxBoidSlots = Math.max(1, flock?.maxLights ?? 0) * maxBoidMembers;
+  const maxCullRows = maxPrimaryLights + maxBoidSlots;
+  const blockerTexBuf = new Float32Array(maxBlockers * 2 * 4);
+  const glassTexBuf = new Float32Array(maxGlassPanes * 3 * 4);
+  const emitterTexBuf = new Float32Array(maxEmitters * 2 * 4);
+  const reflectorBuf = new Float32Array(reflectorSamples * maxReflectors * 4);
+  const pointSourcesBuf = new Float32Array(maxPointLights * 4);
+  const pointColorsBuf = new Float32Array(maxPointLights * 3);
+  const boidMembersBuf = new Float32Array(Math.max(1, flock?.maxLights ?? 0) * boidTextureWidth * 4);
+  const lightCullBuf = new Uint16Array(maxCullRows * cullTexWidth);
   let glassAbsorption;
 
   const commonMath = `
@@ -173,7 +187,7 @@ vec3 transportThrough(vec2 start, vec2 delta, float limit) {
 }
 `;
 
-  const glassBoid = `
+  const glassBoid = (culled = false) => `
 vec3 throughGlassBoid(vec2 start, vec2 delta, vec3 color) {
   if(!glassEnabled) return color;
   float len=length(delta);
@@ -184,7 +198,8 @@ vec3 throughGlassBoid(vec2 start, vec2 delta, vec3 color) {
   vec3 extinction=vec3(0.);
   vec3 weightedTint=vec3(0.);
   vec3 thickRGB=vec3(0.);
-  for(int i=0;i<glassCount;i++) {
+  ${culled ? `for(int gi=0;gi<glassCullCount;gi++) {
+    int i=int(texelFetch(lightCull,ivec2(${cullGlassCol + 1}+gi,cullRow),0).r);` : `for(int i=0;i<glassCount;i++) {`}
     vec4 pane=glassBox(i);
     float reach=length(pane.zw)+spread;
     if(any(lessThan(high,pane.xy-reach)) || any(greaterThan(low,pane.xy+reach))) continue;
@@ -192,18 +207,23 @@ vec3 throughGlassBoid(vec2 start, vec2 delta, vec3 color) {
     vec2 localStart=axes*(start-pane.xy);
     vec2 localDelta=axes*delta;
     vec2 localPerp=axes*perp*spread;
-    float tR=lengthInside(localStart+localPerp,localDelta,pane.zw,1.);
-    float tG=lengthInside(localStart,localDelta,pane.zw,1.);
-    float tB=lengthInside(localStart-localPerp,localDelta,pane.zw,1.);
+    vec2 inv=inverseDirection(localDelta);
+    vec2 rad=pane.zw*abs(inv);
+    vec2 cR=-(localStart+localPerp)*inv;
+    vec2 cG=-localStart*inv;
+    vec2 cB=-(localStart-localPerp)*inv;
+    float tR=max(0.,min(1.,min(cR.x+rad.x,cR.y+rad.y))-max(0.,max(cR.x-rad.x,cR.y-rad.y)))*len;
+    float tG=max(0.,min(1.,min(cG.x+rad.x,cG.y+rad.y))-max(0.,max(cG.x-rad.x,cG.y-rad.y)))*len;
+    float tB=max(0.,min(1.,min(cB.x+rad.x,cB.y+rad.y))-max(0.,max(cB.x-rad.x,cB.y-rad.y)))*len;
     float tSum=tR+tG+tB;
     if(tSum<=0.) continue;
     extinction+=vec3(tR,tG,tB)*glassOptical(i).rgb;
     weightedTint+=tSum*glassColor(i);
     thickRGB+=vec3(tR,tG,tB);
   }
-  vec3 transmitted=color*exp(-extinction*(1.06/opticsArea.z));
   float totalThick=thickRGB.r+thickRGB.g+thickRGB.b;
-  if(totalThick<=0.) return transmitted;
+  if(totalThick<=0.) return color;
+  vec3 transmitted=color*exp(-extinction*(1.06/opticsArea.z));
   // Bright optical stained-glass transmission with per-channel RGB edge dispersion for boids.
   vec3 avgTint=weightedTint/totalThick;
   float lum=dot(color,vec3(.299,.587,.114));
@@ -215,7 +235,7 @@ vec3 throughGlassBoid(vec2 start, vec2 delta, vec3 color) {
 }
 `;
 
-  const optics = glassHeader + glassRay + glassBoid;
+  const optics = glassHeader + glassRay + glassBoid(false);
 
   const edgeProjection = `
 const float shadowNear=.00001;
@@ -481,7 +501,7 @@ float diskCoverage(vec2 span) {
 }
 `;
 
-  const diskGlassDirect = (standalone = false) => `
+  const diskGlassDirect = (standalone = false, culled = false) => `
 vec2 projectedPane(vec2 world, vec4 pane, mat2 toWorldPane, vec2 tangent, vec2 normal, float depth) {
   mat2 axes=transpose(toWorldPane);
   ${standalone ? `vec2 local=axes*(world-pane.xy);
@@ -509,7 +529,8 @@ vec3 throughGlassDirect(vec2 start, vec2 delta, float lampRadius) {
   vec2 low=min(start,end-abs(tangent)*diskR*1.25);
   vec2 high=max(start,end+abs(tangent)*diskR*1.25);
   float scale=1.06/opticsArea.z;
-  for(int i=0;i<glassCount;i++) {
+  ${culled ? `for(int gi=0;gi<glassCullCount;gi++) {
+    int i=int(texelFetch(lightCull,ivec2(${cullGlassCol + 1}+gi,cullRow),0).r);` : `for(int i=0;i<glassCount;i++) {`}
     vec4 pane=glassBox(i);
     float reach=length(pane.zw)+diskR*1.25;
     if(any(lessThan(high,pane.xy-reach)) || any(greaterThan(low,pane.xy+reach))) continue;
@@ -555,7 +576,7 @@ vec3 throughGlassDirect(vec2 start, vec2 delta, float lampRadius) {
 }
 `;
 
-  const diskShadows = `
+  const diskShadows = (culled = false) => `
 float lampVisibility(vec2 world, vec4 lamp, float distance, float wallDistance) {
   if(lamp.z<=0. || lamp.w<=0. || distance>=${pointLightReach}) return 0.;
   float strength=lamp.w*smoothstep(0.,.0016,lamp.z);
@@ -565,12 +586,19 @@ float lampVisibility(vec2 world, vec4 lamp, float distance, float wallDistance) 
   vec2 tangent=vec2(-normal.y,normal.x);
   vec2 extent=abs(tangent)*lamp.z;
   vec2 inverse=inverseDirection(delta);
+  vec2 absInv=abs(inverse);
   vec2 shadows[${maxShadowSpans}];
   int count=0;
-  for(int i=0;i<blockerCount;i++) {
+  ${culled ? `for(int bi=0;bi<blockerCullCount;bi++) {
+    int i=int(texelFetch(lightCull,ivec2(bi+1,cullRow),0).r);` : `for(int i=0;i<blockerCount;i++) {`}
     vec4 wall=blockerBox(i);
     // A ray to any part of the disk stays within this expanded center-ray test.
-    if(boxHit(world,inverse,vec4(wall.xy,wall.zw+extent))>1.) continue;
+    vec2 center=(wall.xy-world)*inverse;
+    vec2 radius=(wall.zw+extent)*absInv;
+    vec2 lower=center-radius;
+    vec2 upper=center+radius;
+    float first=max(0.,max(lower.x,lower.y));
+    if(first>min(1.,min(upper.x,upper.y))) continue;
     vec2 span=clamp(projectedBlocker(world,wall,blockerCorners(i),tangent,normal,distance)/lamp.z,-1.,1.);
     if(span.y<=span.x) continue;
     if(span.x<=-1. && span.y>=1.) return 0.;
@@ -591,7 +619,7 @@ float lampVisibility(vec2 world, vec4 lamp, float distance, float wallDistance) 
 }
 `;
 
-  const diskTransport = diskMath + diskGlassDirect(false) + diskShadows;
+  const diskTransport = diskMath + diskGlassDirect(false, false) + diskShadows(false);
 
   const titleShading = `
 vec3 titleLightAt(vec2 world,float wallDistance) {
@@ -979,6 +1007,7 @@ precision highp int;
 uniform vec4 pointSources[${maxPointLights}];
 uniform vec3 pointColors[${maxPointLights}];
 uniform sampler2D boidMembers;
+uniform highp usampler2D lightCull;
 uniform vec2 screenSize;
 uniform float scrollOffset;
 uniform bool isBird;
@@ -986,6 +1015,9 @@ uniform int component;
 uniform int lightOffset;
 flat out vec4 disk;
 flat out vec3 tint;
+flat out int cullRow;
+flat out int blockerCullCount;
+flat out int glassCullCount;
 void main() {
   int idx=lightOffset+gl_InstanceID;
   if(isBird) {
@@ -996,9 +1028,17 @@ void main() {
     disk=pointSources[idx];
     tint=pointColors[idx];
   }
+  int row=isBird ? (${maxPrimaryLights}+idx) : idx;
+  cullRow=row;
+  blockerCullCount=int(texelFetch(lightCull,ivec2(0,row),0).r);
+  glassCullCount=int(texelFetch(lightCull,ivec2(${cullGlassCol},row),0).r);
   float reach=isBird ? (component==0 ? ${boidLightReach} : .0031)
                      : (component==0 ? ${pointLightReach} : .0049);
-  vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  const vec2 oct[8]=vec2[8](
+    vec2(-1.,-.42),vec2(-1.,.42),vec2(-.42,-1.),vec2(-.42,1.),
+    vec2(.42,-1.),vec2(.42,1.),vec2(1.,-.42),vec2(1.,.42)
+  );
+  vec2 corner=oct[gl_VertexID];
   vec2 uv=(disk.xy+corner*reach-vec2(0.,scrollOffset))/screenSize;
   gl_Position=disk.z*disk.w>0. ? vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.) : vec4(2.,2.,0.,1.);
 }`;
@@ -1008,7 +1048,10 @@ precision highp float;
 precision highp int;
 layout(location=0) out vec4 out0;
 layout(location=1) out vec4 out1;
-` + scene + segmentQueries + shadowIntervals + shadeInputs + diskMath + diskShadows + penumbraMath + `
+uniform highp usampler2D lightCull;
+flat in int cullRow;
+flat in int blockerCullCount;
+` + scene + segmentQueries + shadowIntervals + shadeInputs + diskMath + diskShadows(true) + penumbraMath + `
 flat in vec4 disk;
 flat in vec3 tint;
 uniform bool isBird;
@@ -1048,7 +1091,11 @@ void main() {
   out1=vec4(filtered*(halo*vis),0.);
 }`, diskQuadVertex];
 
-  const primaryGlassProgram = [precision + commonMath + glassHeader + edgeProjection + diskMath + diskGlassDirect(true) + `
+  const primaryGlassProgram = [precision + `
+uniform highp usampler2D lightCull;
+flat in int cullRow;
+flat in int glassCullCount;
+` + commonMath + glassHeader + edgeProjection + diskMath + diskGlassDirect(true, true) + `
 uniform vec2 raster;
 uniform vec2 screenSize;
 uniform float scrollOffset;
@@ -1064,23 +1111,38 @@ void main() {
   color=vec4(tint*throughGlassDirect(world,delta,disk.z),1.);
 }`, diskQuadVertex];
 
-  const boidGlassProgram = [precision + commonMath + glassHeader + glassBoid + `
-uniform vec2 raster;
-uniform vec2 screenSize;
-uniform float scrollOffset;
-uniform highp sampler2D surfaceField;
+  const boidGlassProgram = [`#version 300 es
+precision highp float;
+precision highp int;
+layout(location=0) out vec4 out0;
+layout(location=1) out vec4 out1;
+uniform highp usampler2D lightCull;
+flat in int cullRow;
+flat in int blockerCullCount;
+flat in int glassCullCount;
+` + scene + segmentQueries + glassHeader + glassBoid(true) + shadowIntervals + shadeInputs + diskMath + diskShadows(true) + penumbraMath + `
 flat in vec4 disk;
 flat in vec3 tint;
+uniform highp sampler2D surfaceField;
 void main() {
-  if(texelFetch(surfaceField,ivec2(gl_FragCoord.xy),0).a<=0.) discard;
+  ivec2 px=ivec2(gl_FragCoord.xy);
+  float wallDistance=texelFetch(surfaceField,px,0).a;
+  if(wallDistance<=0. || disk.z<=0.) discard;
   vec2 uv=gl_FragCoord.xy/raster;
   vec2 world=vec2(uv.x,1.-uv.y)*screenSize+vec2(0.,scrollOffset);
   vec2 delta=disk.xy-world;
-  if(dot(delta,delta)>=${boidLightReach * boidLightReach}) discard;
-  color=vec4(throughGlassBoid(world,delta,tint),1.);
+  float d=length(delta);
+  if(d>=${boidLightReach}) discard;
+  float vis=lampVisibility(world,vec4(disk.xyz,1.),d,wallDistance);
+  if(vis<=0.) discard;
+  vec3 filtered=throughGlassBoid(world,delta,tint)*penumbraDiffraction(clamp(vis,0.,1.));
+  float falloff=exp(-d*13.*${boidFalloffScale})*(1.-smoothstep(.24,${boidLightReach},d));
+  float halo=.12*exp(-d*170.)*(1.-smoothstep(.032,.046,d));
+  out0=vec4(filtered*(.56*disk.w*falloff*vis),0.);
+  out1=vec4(filtered*(halo*vis),0.);
 }`, diskQuadVertex];
 
-  const titleProgram = precision + scene + segmentQueries + glassHeader + glassRay + shadowIntervals + shadeInputs + diskMath + diskShadows + titleShading + `
+  const titleProgram = precision + scene + segmentQueries + glassHeader + glassRay + shadowIntervals + shadeInputs + diskMath + diskShadows(false) + titleShading + `
 uniform highp sampler2D surfaceField;
 void main() {
   vec2 uv=gl_FragCoord.xy/raster;
@@ -1156,6 +1218,8 @@ void main() {
   const flockEnabled = Boolean(flock);
   let renderTime;
   let lastBounceUpdate = -Infinity;
+  let lastFieldOrigin;
+  let scrollDirty = false;
   let pointerBounceDirty = false;
   let fieldDirty = true;
   let environment;
@@ -1197,19 +1261,20 @@ void main() {
     return texture;
   }
 
-  function uploadBoids(gl, texture, members) {
+  function uploadBoids(gl, texture, members, rows = members.length / (4 * boidTextureWidth)) {
+    if (!rows) return;
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, boidTextureWidth, members.length / (4 * boidTextureWidth), gl.RGBA, gl.FLOAT, members);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, boidTextureWidth, rows, gl.RGBA, gl.FLOAT, members, 0);
     gl.activeTexture(gl.TEXTURE0);
   }
 
   function createSceneTextures(gl) {
-    function makeDataTexture(unit, width, height) {
+    function makeDataTexture(unit, width, height, format = gl.RGBA32F) {
       const texture = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, width, height);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1219,6 +1284,7 @@ void main() {
     const blockerTex = makeDataTexture(11, maxBlockers, 2);
     const emitterTex = makeDataTexture(12, maxEmitters, 2);
     const glassTex = makeDataTexture(13, maxGlassPanes, 3);
+    const lightCullTex = makeDataTexture(15, cullTexWidth, maxCullRows, gl.R16UI);
     gl.activeTexture(gl.TEXTURE0);
     let uploadedVersion = -1;
     function uploadGeometry(version, blockerData, glassData) {
@@ -1238,8 +1304,15 @@ void main() {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, maxEmitters, 2, gl.RGBA, gl.FLOAT, emitterData);
       gl.activeTexture(gl.TEXTURE0);
     }
-    const uniforms = { blockerData: ["1i", 11], emitterData: ["1i", 12], glassData: ["1i", 13] };
-    return { uploadGeometry, uploadEmitters, uniforms };
+    function uploadLightCull(cullData, rows) {
+      if (!rows) return;
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D, lightCullTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cullTexWidth, rows, gl.RED_INTEGER, gl.UNSIGNED_SHORT, cullData, 0);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    const uniforms = { blockerData: ["1i", 11], emitterData: ["1i", 12], glassData: ["1i", 13], lightCull: ["1i", 15] };
+    return { uploadGeometry, uploadEmitters, uploadLightCull, uniforms };
   }
 
   // Each light is one screen-space quad. Small, independent programs can link
@@ -1347,15 +1420,21 @@ void main() {
       gl.deleteTexture(target.texture);
       gl.deleteFramebuffer(target.buffer);
     }
-    function draw(environment, reflections, screenSize, lightingSize, scrollOffset, highQuality, rebuild, members, emitterTexData) {
-      sceneTextures.uploadGeometry(sceneData.geometryVersion, sceneData.blockerTexData, sceneData.glassTexData);
+    function draw(environment, reflections, screenSize, lightingSize, scrollOffset, highQuality, rebuild, boidPack, emitterTexData) {
+      sceneTextures.uploadGeometry(sceneData.texUploadVersion, sceneData.blockerTexData, sceneData.glassTexData);
       if (emitterTexData) sceneTextures.uploadEmitters(emitterTexData);
-      if (members) uploadBoids(gl, boidTexture, members);
+      if (boidPack && boidPack.rows) uploadBoids(gl, boidTexture, boidPack.buf, boidPack.rows);
       if (!target || target.width !== lightingSize[0] || target.height !== lightingSize[1]) {
         if (target) releaseTarget();
         target = createTarget(gl, ...lightingSize, format);
       }
-      const view = { ...sceneTextures.uniforms, screenSize: ["2f", ...screenSize], scrollOffset: ["1f", scrollOffset] };
+      const view = {
+        ...sceneTextures.uniforms,
+        blockerCount: ["1i", sceneData.viewBlockerCount],
+        glassCount: ["1i", sceneData.viewGlassCount],
+        screenSize: ["2f", ...screenSize],
+        scrollOffset: ["1f", scrollOffset],
+      };
       drawTo(gl, target.buffer, target.width, target.height);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND);
@@ -1384,20 +1463,30 @@ void main() {
   // accumulate in scene-linear HDR before applying the flock rolloff in resolve.
   function createLightLayers(gl) {
     const units = { primaryIncident: 3, flockIncident: 4, lightHalos: 6, primaryCore: 7, flockTransmission: 9, surfaceField: 10 };
-    const samplers = Object.fromEntries(Object.entries(units).map(([key, unit]) => [key, ["1i", unit]]));
+    const unitEntries = Object.entries(units);
+    const samplers = Object.fromEntries(unitEntries.map(([key, unit]) => [key, ["1i", unit]]));
     const zero = new Float32Array([0,0,0,0]);
     const one = new Float32Array([1,1,1,1]);
+    const primaryPlain = [];
+    const primaryGlassIdx = [];
+    const uIsBird = ["1i", 0];
+    const uComponent = ["1i", 0];
+    const uUseGlassMask = ["1i", 0];
+    const uLightOffset = ["1i", 0];
+    const uGlassMask = ["1i", 14];
+    const layerView = {};
     let layers;
     let primaryMrt;
     let flockMrt;
     let fieldScroll;
-    function makeMrt(a, b) {
+    let verifiedMrt = false;
+    function makeMrt(a, b, check = false) {
       const fb = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a.texture, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b.texture, 0);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("Incomplete light MRT");
+      if (check && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("Incomplete light MRT");
       return fb;
     }
     function resize(width, height) {
@@ -1407,26 +1496,19 @@ void main() {
       }
       if (primaryMrt) gl.deleteFramebuffer(primaryMrt);
       if (flockMrt) gl.deleteFramebuffer(flockMrt);
-      layers = Object.fromEntries([...Object.keys(units), "glassMask"].map(key => [key, createTarget(gl, width, height, gl.RGBA16F)]));
-      primaryMrt = makeMrt(layers.primaryIncident, layers.lightHalos);
-      flockMrt = makeMrt(layers.flockIncident, layers.lightHalos);
+      const keys = [...Object.keys(units), "glassMask"];
+      layers = Object.fromEntries(keys.map((key, idx) => [key, createTarget(gl, width, height, gl.RGBA16F, gl.LINEAR, !verifiedMrt && idx === 0)]));
+      primaryMrt = makeMrt(layers.primaryIncident, layers.lightHalos, !verifiedMrt);
+      flockMrt = makeMrt(layers.flockIncident, layers.lightHalos, false);
+      verifiedMrt = true;
       fieldScroll = undefined;
     }
-    function nearGlass(x, y, reach, circles) {
-      for (let i = 0; i < circles.length; i++) {
-        const [gx, gy, gr] = circles[i];
-        const limit = reach + gr;
-        const dx = x - gx, dy = y - gy;
-        if (dx * dx + dy * dy <= limit * limit) return true;
-      }
-      return false;
-    }
-    function draw({ diskVis, primaryGlass, boidGlass, title, gather }, view, fieldTexture, rebuild, boidMembers, reuseDirect) {
+    function draw({ diskVis, primaryGlass, boidGlass, title, gather }, view, fieldTexture, rebuild, boidPack, reuseDirect) {
       const { width, height } = layers.surfaceField;
       const primaryCount = view.primaryPointCount[1];
-      const clusters = view.pointCount[1] - primaryCount;
-      const members = clusters * maxBoidMembers;
-      const glassCircles = view.glassEnabled[1] && sceneData.glassCircles.length ? sceneData.glassCircles : null;
+      const totalBoids = boidPack ? boidPack.totalBoids : 0;
+      const plainCount = boidPack ? boidPack.plainCount : 0;
+      const glassCount = boidPack ? boidPack.glassCount : 0;
       function target(key, initial) {
         drawTo(gl, layers[key].buffer, width, height);
         gl.clearBufferfv(gl.COLOR, 0, initial);
@@ -1449,13 +1531,27 @@ void main() {
       target("flockIncident", zero);
       target("lightHalos", zero);
 
+      Object.assign(layerView, view);
+      layerView.isBird = uIsBird;
+      layerView.component = uComponent;
+      layerView.useGlassMask = uUseGlassMask;
+      layerView.lightOffset = uLightOffset;
+      layerView.glassMask = uGlassMask;
+
       const pts = view["pointSources[0]"][1];
-      const primaryPlain = [];
-      const primaryGlassIdx = [];
+      const scrollOffset = view.scrollOffset[1];
+      const sceneW = view.screenSize[1];
+      const sceneH = view.screenSize[2];
+      const glassOn = Boolean(view.glassEnabled[1]);
+      primaryPlain.length = 0;
+      primaryGlassIdx.length = 0;
       for (let i = 0; i < primaryCount; i++) {
         const off = i * 4;
         if (pts[off + 2] * pts[off + 3] <= 0) continue;
-        if (glassCircles && nearGlass(pts[off], pts[off + 1], pointLightReach + .024, glassCircles)) primaryGlassIdx.push(i);
+        const px = pts[off], py = pts[off + 1];
+        if (py + pointLightReach <= scrollOffset || py - pointLightReach >= scrollOffset + sceneH ||
+            px + pointLightReach <= 0 || px - pointLightReach >= sceneW) continue;
+        if (glassOn && lightCullBuf[i * cullTexWidth + cullGlassCol] > 0) primaryGlassIdx.push(i);
         else primaryPlain.push(i);
       }
       const visOffsetLoc = diskVis.uniforms.get("lightOffset");
@@ -1466,17 +1562,21 @@ void main() {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
         drawTo(gl, primaryMrt, width, height);
-        uniforms(gl, diskVis, { ...view, isBird: ["1i", 0], component: ["1i", 0], useGlassMask: ["1i", 0], lightOffset: ["1i", 0], glassMask: ["1i", 14] });
-        for (const i of primaryPlain) {
-          gl.uniform1i(visOffsetLoc, i);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        uIsBird[1] = 0; uComponent[1] = 0; uUseGlassMask[1] = 0; uLightOffset[1] = 0;
+        uniforms(gl, diskVis, layerView);
+        for (let k = 0; k < primaryPlain.length; k++) {
+          gl.uniform1i(visOffsetLoc, primaryPlain[k]);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 8);
         }
       }
       if (primaryGlassIdx.length) {
         const pgOffsetLoc = primaryGlass.uniforms.get("lightOffset");
-        uniforms(gl, primaryGlass, { ...view, isBird: ["1i", 0], component: ["1i", 0], lightOffset: ["1i", 0] });
-        uniforms(gl, diskVis, { ...view, isBird: ["1i", 0], component: ["1i", 0], useGlassMask: ["1i", 1], lightOffset: ["1i", 0], glassMask: ["1i", 14] });
-        for (const i of primaryGlassIdx) {
+        uIsBird[1] = 0; uComponent[1] = 0; uLightOffset[1] = 0;
+        uniforms(gl, primaryGlass, layerView);
+        uUseGlassMask[1] = 1;
+        uniforms(gl, diskVis, layerView);
+        for (let k = 0; k < primaryGlassIdx.length; k++) {
+          const i = primaryGlassIdx[k];
           gl.activeTexture(gl.TEXTURE14);
           gl.bindTexture(gl.TEXTURE_2D, null);
           gl.activeTexture(gl.TEXTURE0);
@@ -1484,7 +1584,7 @@ void main() {
           drawTo(gl, layers.glassMask.buffer, width, height);
           gl.useProgram(primaryGlass.program);
           gl.uniform1i(pgOffsetLoc, i);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 8);
 
           gl.activeTexture(gl.TEXTURE14);
           gl.bindTexture(gl.TEXTURE_2D, layers.glassMask.texture);
@@ -1494,7 +1594,7 @@ void main() {
           drawTo(gl, primaryMrt, width, height);
           gl.useProgram(diskVis.program);
           gl.uniform1i(visOffsetLoc, i);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 8);
         }
       }
       if (view.titleSampleCount[1] && title) {
@@ -1505,58 +1605,22 @@ void main() {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
 
-      if (boidMembers && clusters > 0) {
-        const plainBoids = [];
-        const glassBoids = [];
-        for (let row = 0; row < clusters; row++) {
-          const rowBase = row * boidTextureWidth * 4;
-          for (let col = 0; col < maxBoidMembers; col++) {
-            const off = rowBase + col * 4;
-            const energy = boidMembers[off + 3];
-            if (energy <= 0) break;
-            if (boidMembers[off + 2] <= 0) continue;
-            const idx = row * maxBoidMembers + col;
-            if (glassCircles && nearGlass(boidMembers[off], boidMembers[off + 1], boidLightReach + .009, glassCircles)) glassBoids.push(idx);
-            else plainBoids.push(idx);
-          }
+      if (plainCount > 0 || glassCount > 0) {
+        gl.activeTexture(gl.TEXTURE14);
+        gl.bindTexture(gl.TEXTURE_2D, layers.glassMask.texture);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        drawTo(gl, flockMrt, width, height);
+        if (plainCount > 0) {
+          uIsBird[1] = 1; uComponent[1] = 0; uUseGlassMask[1] = 0; uLightOffset[1] = 0;
+          uniforms(gl, diskVis, layerView);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 8, plainCount);
         }
-        if (plainBoids.length) {
-          gl.activeTexture(gl.TEXTURE14);
-          gl.bindTexture(gl.TEXTURE_2D, layers.glassMask.texture);
-          gl.activeTexture(gl.TEXTURE0);
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.ONE, gl.ONE);
-          drawTo(gl, flockMrt, width, height);
-          uniforms(gl, diskVis, { ...view, isBird: ["1i", 1], component: ["1i", 0], useGlassMask: ["1i", 0], lightOffset: ["1i", 0], glassMask: ["1i", 14] });
-          for (const idx of plainBoids) {
-            gl.uniform1i(visOffsetLoc, idx);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          }
-        }
-        if (glassBoids.length) {
-          const bgOffsetLoc = boidGlass.uniforms.get("lightOffset");
-          uniforms(gl, boidGlass, { ...view, isBird: ["1i", 1], component: ["1i", 0], lightOffset: ["1i", 0] });
-          uniforms(gl, diskVis, { ...view, isBird: ["1i", 1], component: ["1i", 0], useGlassMask: ["1i", 1], lightOffset: ["1i", 0], glassMask: ["1i", 14] });
-          for (const idx of glassBoids) {
-            gl.activeTexture(gl.TEXTURE14);
-            gl.bindTexture(gl.TEXTURE_2D, null);
-            gl.activeTexture(gl.TEXTURE0);
-            gl.disable(gl.BLEND);
-            drawTo(gl, layers.glassMask.buffer, width, height);
-            gl.useProgram(boidGlass.program);
-            gl.uniform1i(bgOffsetLoc, idx);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-            gl.activeTexture(gl.TEXTURE14);
-            gl.bindTexture(gl.TEXTURE_2D, layers.glassMask.texture);
-            gl.activeTexture(gl.TEXTURE0);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.ONE, gl.ONE);
-            drawTo(gl, flockMrt, width, height);
-            gl.useProgram(diskVis.program);
-            gl.uniform1i(visOffsetLoc, idx);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          }
+        if (glassCount > 0) {
+          uIsBird[1] = 1; uComponent[1] = 0; uLightOffset[1] = plainCount;
+          uniforms(gl, boidGlass, layerView);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 8, glassCount);
         }
       }
 
@@ -1567,19 +1631,22 @@ void main() {
       target("primaryCore", zero);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       if (primaryCount) {
-        uniforms(gl, diskVis, { ...view, isBird: ["1i", 0], component: ["1i", 1], useGlassMask: ["1i", 0], lightOffset: ["1i", 0], glassMask: ["1i", 14] });
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, primaryCount);
+        uIsBird[1] = 0; uComponent[1] = 1; uUseGlassMask[1] = 0; uLightOffset[1] = 0;
+        uniforms(gl, diskVis, layerView);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 8, primaryCount);
       }
       target("flockTransmission", one);
       gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR);
-      if (members) {
-        uniforms(gl, diskVis, { ...view, isBird: ["1i", 1], component: ["1i", 1], useGlassMask: ["1i", 0], lightOffset: ["1i", 0], glassMask: ["1i", 14] });
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, members);
+      if (totalBoids > 0) {
+        uIsBird[1] = 1; uComponent[1] = 1; uUseGlassMask[1] = 0; uLightOffset[1] = 0;
+        uniforms(gl, diskVis, layerView);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 8, totalBoids);
       }
       gl.disable(gl.BLEND);
-      for (const [key, unit] of Object.entries(units)) {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, layers[key].texture);
+      for (let i = 0; i < unitEntries.length; i++) {
+        const entry = unitEntries[i];
+        gl.activeTexture(gl.TEXTURE0 + entry[1]);
+        gl.bindTexture(gl.TEXTURE_2D, layers[entry[0]].texture);
       }
       gl.activeTexture(gl.TEXTURE0);
       return samplers;
@@ -1600,13 +1667,12 @@ void main() {
     if (splitLights) specs.push(diskVisProgram, primaryGlassProgram, boidGlassProgram, [gatherProgram(true)]);
     const programs = specs.map(([fragment, vertexSource]) => [fragment + revisionDirective, vertexSource]);
     const t0 = performance.now();
-    const compiling = createProgramsAsync(gl, programs);
     const lightLayers = splitLights ? createLightLayers(gl) : null;
     const intervals = [[0, .058], [.058, .21], [.21, .74], [.74, 2.6]];
     const format = gl.getExtension("EXT_color_buffer_float") ? gl.RGBA16F : gl.RGBA8;
     const packedLighting = ["1i", Number(format === gl.RGBA8)];
     const columnLimit = Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE) / 512) * 8;
-    function attachColor(target, filter, storage = gl.RGBA8) {
+    function attachColor(target, filter, storage = gl.RGBA8, check = false) {
       const texture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texStorage2D(gl.TEXTURE_2D, 1, storage, target.width, target.height);
@@ -1616,20 +1682,23 @@ void main() {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, texture, 0);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error("Incomplete lighting buffer");
+      if (check && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error("Incomplete lighting buffer");
       return texture;
     }
-    const createPasses = (columns, rows, internalFormat) => intervals.map((interval, i) => {
+    const createPasses = (columns, rows, internalFormat, checkFirst = false) => intervals.map((interval, i) => {
       const grid = [columns >> i, rows >> i];
       const directions = 8 * 4 ** i;
-      const target = createTarget(gl, grid[0] * directions, grid[1], splitLights ? gl.RGBA32F : internalFormat, gl.NEAREST);
-      const transmission = splitLights ? null : attachColor(target, gl.NEAREST);
+      const check = checkFirst && i === 0;
+      const target = createTarget(gl, grid[0] * directions, grid[1], splitLights ? gl.RGBA32F : internalFormat, gl.NEAREST, check);
+      const transmission = splitLights ? null : attachColor(target, gl.NEAREST, gl.RGBA8, check);
       return { ...target, transmission, grid, directions, interval };
     });
     let originalPasses;
-    const refinedPasses = createPasses(Math.min(64, columnLimit), 48, format);
-    const integrated = createTarget(gl, ...refinedPasses[0].grid, format);
-    const empty = createTarget(gl, 1, 1);
+    // Allocate targets and verify FBO formats before submitting shader compiles so
+    // checkFramebufferStatus never stalls behind compileShader/linkProgram in the queue.
+    const refinedPasses = createPasses(Math.min(64, columnLimit), 48, format, true);
+    const integrated = createTarget(gl, ...refinedPasses[0].grid, format, gl.LINEAR, true);
+    const empty = createTarget(gl, 1, 1, gl.RGBA8, gl.LINEAR, false);
     const reflectionTexture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, reflectionTexture);
@@ -1642,7 +1711,7 @@ void main() {
     let hasPrevScene = false;
     let prevSceneBounds = [0, 0, 1, 1];
     function makeShadingTarget(width, height) {
-      return createTarget(gl, width, height, format);
+      return createTarget(gl, width, height, format, gl.LINEAR, false);
     }
     function resizeTargets(lightingSize) {
       if (shadingTargets[0]?.width !== lightingSize[0] || shadingTargets[0]?.height !== lightingSize[1]) {
@@ -1656,8 +1725,8 @@ void main() {
         hasPrevScene = false;
       }
     }
-    // Allocate the first viewport's targets while the driver compiles the programs.
     resizeTargets(lightingSizeFor(document.documentElement.clientWidth, innerHeight + 2 * scrollGuardHeight(innerHeight)));
+    const compiling = createProgramsAsync(gl, programs);
     const [trace, average, shade, present, diskVis, primaryGlass, boidGlass, gather] = await compiling;
     const lightPrograms = { diskVis, primaryGlass, boidGlass, title: null, gather };
     let secondaryStarted = false;
@@ -1665,7 +1734,7 @@ void main() {
     let originalPrograms = null;
     let originalPending = null;
     window.__rcCompileMs = Math.round(performance.now() - t0);
-    function renderPasses(environment, screenSize, lightingSize, scrollOffset, useHighQuality, rebuild, boidMembers, writeTarget, prevTarget, revealValue, activeTrace, activeGather, reuseDirect = false) {
+    function renderPasses(environment, screenSize, lightingSize, scrollOffset, useHighQuality, rebuild, boidPack, writeTarget, prevTarget, revealValue, activeTrace, activeGather, reuseDirect = false) {
       const passes = useHighQuality ? refinedPasses : originalPasses;
       if (rebuild) {
         gl.activeTexture(gl.TEXTURE8);
@@ -1712,6 +1781,8 @@ void main() {
       const view = {
         ...environment,
         ...sceneTextures.uniforms,
+        blockerCount: ["1i", sceneData.viewBlockerCount],
+        glassCount: ["1i", sceneData.viewGlassCount],
         refined: ["1i", Number(useHighQuality)],
         gatherNeighbors: ["1i", 9],
         baseGrid: ["2i", ...passes[0].grid],
@@ -1723,7 +1794,8 @@ void main() {
         scrollOffset: ["1f", scrollOffset],
       };
       const fieldTexture = useHighQuality ? integrated.texture : passes[0].texture;
-      const lightSamplers = lightLayers?.draw({ ...lightPrograms, gather: activeGather }, view, fieldTexture, rebuild, boidMembers, reuseDirect);
+      lightPrograms.gather = activeGather;
+      const lightSamplers = lightLayers?.draw(lightPrograms, view, fieldTexture, rebuild, boidPack, reuseDirect);
       drawTo(gl, writeTarget.buffer, ...lightingSize);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, fieldTexture);
@@ -1743,17 +1815,18 @@ void main() {
       });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    function draw(environment, reflections, screenSize, lightingSize, scrollOffset, highQuality, rebuild, boidMembers, emitterTexData) {
+    function draw(environment, reflections, screenSize, lightingSize, scrollOffset, highQuality, rebuild, boidPack, emitterTexData) {
       resizeTargets(lightingSize);
-      sceneTextures.uploadGeometry(sceneData.geometryVersion, sceneData.blockerTexData, sceneData.glassTexData);
+      sceneTextures.uploadGeometry(sceneData.texUploadVersion, sceneData.blockerTexData, sceneData.glassTexData);
       if (emitterTexData) sceneTextures.uploadEmitters(emitterTexData);
       if (reflections) {
         gl.activeTexture(gl.TEXTURE1);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, reflectorSamples, maxReflectors, gl.RGBA, gl.FLOAT, reflections);
         gl.activeTexture(gl.TEXTURE0);
       }
-      if (boidMembers) {
-        uploadBoids(gl, boidTexture, boidMembers);
+      if (boidPack) {
+        if (boidPack.rows) uploadBoids(gl, boidTexture, boidPack.buf, boidPack.rows);
+        if (boidPack.cullRows) sceneTextures.uploadLightCull(boidPack.cullBuf, boidPack.cullRows);
       }
       let useHighQuality = highQuality;
       let activeTrace = trace;
@@ -1783,7 +1856,7 @@ void main() {
       const seedBounce = !hasPrevScene && bounceEnabled;
       if (seedBounce) {
         const seedTarget = shadingTargets[shadingIndex];
-        renderPasses(environment, screenSize, lightingSize, scrollOffset, useHighQuality, true, boidMembers, seedTarget, shadingTargets[1 - shadingIndex], 1, activeTrace, activeGather);
+        renderPasses(environment, screenSize, lightingSize, scrollOffset, useHighQuality, true, boidPack, seedTarget, shadingTargets[1 - shadingIndex], 1, activeTrace, activeGather);
         prevSceneBounds = [0, scrollOffset, screenSize[0], screenSize[1]];
         hasPrevScene = true;
         shadingIndex = 1 - shadingIndex;
@@ -1792,7 +1865,7 @@ void main() {
 
       const writeTarget = shadingTargets[shadingIndex];
       const prevTarget = shadingTargets[1 - shadingIndex];
-      renderPasses(environment, screenSize, lightingSize, scrollOffset, useHighQuality, rebuild, boidMembers, writeTarget, prevTarget, revealValue, activeTrace, activeGather, seedBounce);
+      renderPasses(environment, screenSize, lightingSize, scrollOffset, useHighQuality, rebuild, boidPack, writeTarget, prevTarget, revealValue, activeTrace, activeGather, seedBounce);
 
       drawTo(gl, null, canvas.width, canvas.height);
       gl.activeTexture(gl.TEXTURE0);
@@ -1810,16 +1883,21 @@ void main() {
         shadingIndex = 1 - shadingIndex;
       }
     }
+    draw.packSplitBoids = splitLights;
     draw.warmupSecondary = (urgent = false) => {
       if (!splitLights || secondaryStarted) return;
       if (!urgent) {
         if (!secondaryQueued) {
           secondaryQueued = true;
-          // Yield the first full-strength frame to the compositor before
-          // submitting the optional title-hover shader to the same driver.
-          requestAnimationFrame(() => setTimeout(() => {
+          // Defer the optional title-hover shader until idle so it never
+          // collides with initial frame PSO creation or page scroll.
+          const run = () => {
             if (pipeline === draw) draw.warmupSecondary(true);
-          }, 0));
+          };
+          setTimeout(() => {
+            if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: 2500 });
+            else run();
+          }, 2200);
         }
         return;
       }
@@ -1833,6 +1911,148 @@ void main() {
     };
     draw.reflectance = reflectance;
     return draw;
+  }
+
+  let texUploadVersion = 0;
+  const reflectorSources = [];
+  const glassAttenScratch = [1, 1, 1];
+  const pointScratch = [0, 0];
+  const targetScratch = [0, 0];
+  const bounceLightsScratch = [];
+  const boidItemPool = [];
+  const plainScratch = [];
+  const glassScratch = [];
+  const splitBoidPack = {
+    buf: boidMembersBuf,
+    rows: 0,
+    totalBoids: 0,
+    plainCount: 0,
+    glassCount: 0,
+    cullBuf: lightCullBuf,
+    cullRows: 0,
+  };
+  const legacyBoidPack = {
+    buf: boidMembersBuf,
+    rows: 0,
+    totalBoids: 0,
+    plainCount: 0,
+    glassCount: 0,
+    cullBuf: null,
+    cullRows: 0,
+  };
+
+  function writeBlockerTexSlot(box, dst) {
+    const off = dst * 4;
+    blockerTexBuf[off] = box[0];
+    blockerTexBuf[off + 1] = box[1];
+    blockerTexBuf[off + 2] = box[2];
+    blockerTexBuf[off + 3] = box[3];
+    const r = box[4] || 0;
+    const c = box[5] || 0;
+    const rOff = (maxBlockers + dst) * 4;
+    blockerTexBuf[rOff] = (c & 1) ? 0 : r;
+    blockerTexBuf[rOff + 1] = (c & 2) ? 0 : r;
+    blockerTexBuf[rOff + 2] = (c & 4) ? 0 : r;
+    blockerTexBuf[rOff + 3] = (c & 8) ? 0 : r;
+  }
+
+  function writeGlassTexSlot(pane, abs, tint, dst) {
+    const off = dst * 4;
+    const box = pane.box;
+    glassTexBuf[off] = box[0];
+    glassTexBuf[off + 1] = box[1];
+    glassTexBuf[off + 2] = box[2];
+    glassTexBuf[off + 3] = box[3];
+    const optOff = (maxGlassPanes + dst) * 4;
+    glassTexBuf[optOff] = abs[0];
+    glassTexBuf[optOff + 1] = abs[1];
+    glassTexBuf[optOff + 2] = abs[2];
+    glassTexBuf[optOff + 3] = pane.angle;
+    const tintOff = (maxGlassPanes * 2 + dst) * 4;
+    glassTexBuf[tintOff] = tint[0];
+    glassTexBuf[tintOff + 1] = tint[1];
+    glassTexBuf[tintOff + 2] = tint[2];
+    glassTexBuf[tintOff + 3] = 0;
+  }
+
+  function partitionViewGeometry(scrollOffset, sceneHeightUnits) {
+    if (sceneData.lastBandScroll === scrollOffset) return;
+    sceneData.lastBandScroll = scrollOffset;
+    const bandMargin = pointLightReach + .04;
+    const minY = scrollOffset - bandMargin;
+    const maxY = scrollOffset + sceneHeightUnits + bandMargin;
+    const { blockers, blockerCount, panes, glassCount, glassTint, viewBlockers, viewGlassCircles } = sceneData;
+
+    viewBlockers.length = 0;
+    let bDst = 0;
+    for (let i = 0; i < blockerCount; i++) {
+      const box = blockers[i];
+      if (box[1] + box[3] >= minY && box[1] - box[3] <= maxY) {
+        writeBlockerTexSlot(box, bDst++);
+        viewBlockers.push({ x: box[0], y: box[1], w: box[2], h: box[3] });
+      }
+    }
+    sceneData.viewBlockerCount = bDst;
+    for (let i = 0; i < blockerCount; i++) {
+      const box = blockers[i];
+      if (box[1] + box[3] < minY || box[1] - box[3] > maxY) {
+        writeBlockerTexSlot(box, bDst++);
+      }
+    }
+
+    viewGlassCircles.length = 0;
+    let gDst = 0;
+    for (let i = 0; i < glassCount; i++) {
+      const pane = panes[i];
+      if (pane.y + pane.reach >= minY && pane.y - pane.reach <= maxY) {
+        writeGlassTexSlot(pane, glassAbsorption[i], glassTint[i], gDst++);
+        viewGlassCircles.push({ x: pane.x, y: pane.y, r: pane.reach });
+      }
+    }
+    sceneData.viewGlassCount = gDst;
+    for (let i = 0; i < glassCount; i++) {
+      const pane = panes[i];
+      if (pane.y + pane.reach < minY || pane.y - pane.reach > maxY) {
+        writeGlassTexSlot(pane, glassAbsorption[i], glassTint[i], gDst++);
+      }
+    }
+
+    sceneData.texUploadVersion = ++texUploadVersion;
+  }
+
+  function fillLightCullRow(row, lx, ly, lr, reach, glassPad) {
+    const base = row * cullTexWidth;
+    const viewBlockers = sceneData.viewBlockers;
+    const bLen = viewBlockers.length;
+    const bLim = reach + lr + .002;
+    const bLimSq = bLim * bLim;
+    let bCount = 0;
+    for (let i = 0; i < bLen; i++) {
+      const b = viewBlockers[i];
+      let dx = Math.abs(lx - b.x) - b.w;
+      if (dx < 0) dx = 0;
+      let dy = Math.abs(ly - b.y) - b.h;
+      if (dy < 0) dy = 0;
+      if (dx * dx + dy * dy <= bLimSq) {
+        lightCullBuf[base + 1 + bCount++] = i;
+      }
+    }
+    lightCullBuf[base] = bCount;
+
+    const viewGlassCircles = sceneData.viewGlassCircles;
+    const gLen = viewGlassCircles.length;
+    let gCount = 0;
+    for (let i = 0; i < gLen; i++) {
+      const g = viewGlassCircles[i];
+      const lim = reach + g.r + glassPad;
+      const dx = lx - g.x;
+      const dy = ly - g.y;
+      if (dx * dx + dy * dy <= lim * lim) {
+        lightCullBuf[base + cullGlassCol + 1 + gCount++] = i;
+      }
+    }
+    lightCullBuf[base + cullGlassCol] = gCount;
+    return gCount;
   }
 
   function layout() {
@@ -1862,9 +2082,17 @@ void main() {
     for (const marker of sceneGlass) {
       const rect = marker.getBoundingClientRect();
       if (!rect.width || !rect.height || panes.length >= maxGlassPanes) continue;
+      const x = (rect.left + rect.width * .5) / unit;
+      const y = (rect.top + window.scrollY + rect.height * .5) / unit;
+      const w = rect.width * .5 / unit;
+      const h = rect.height * .5 / unit;
+      const angle = Number(marker.dataset.angle);
       panes.push({
-        box: [(rect.left + rect.width * .5) / unit, (rect.top + window.scrollY + rect.height * .5) / unit, rect.width * .5 / unit, rect.height * .5 / unit],
-        angle: Number(marker.dataset.angle),
+        box: [x, y, w, h],
+        x, y, w, h, angle,
+        cos: Math.cos(angle),
+        sin: Math.sin(angle),
+        reach: Math.sqrt(w * w + h * h),
       });
       const color = palette[marker.dataset.sceneGlass];
       glassTint.push(color);
@@ -1925,40 +2153,36 @@ void main() {
       initializedPosition = true;
     }
 
+    let heroCenterDoc = null;
+    if (heroWordmark) {
+      const hRect = heroWordmark.getBoundingClientRect();
+      heroCenterDoc = [hRect.left + hRect.width * .5, hRect.top + window.scrollY + hRect.height * .5];
+    }
+
     const blockerCount = Math.min(blockers.length, maxBlockers);
-    const blockerTexData = new Float32Array(maxBlockers * 2 * 4);
-    for (let i = 0; i < blockerCount; i++) {
-      const box = blockers[i];
-      blockerTexData.set(box.slice(0, 4), i * 4);
-      const r = box[4] || 0;
-      const c = box[5] || 0;
-      const rOff = (maxBlockers + i) * 4;
-      blockerTexData[rOff] = (c & 1) ? 0 : r;
-      blockerTexData[rOff + 1] = (c & 2) ? 0 : r;
-      blockerTexData[rOff + 2] = (c & 4) ? 0 : r;
-      blockerTexData[rOff + 3] = (c & 8) ? 0 : r;
+    const sortedBlockers = [];
+    for (let i = 0; i < blockers.length; i++) {
+      const b = blockers[i];
+      sortedBlockers.push({
+        x: b[0], y: b[1], w: b[2], h: b[3],
+        r: b[4] || 0, c: b[5] || 0,
+        minY: b[1] - b[3], maxY: b[1] + b[3],
+      });
     }
+    sortedBlockers.sort((a, b) => a.minY - b.minY);
     const glassCount = Math.min(panes.length, maxGlassPanes);
-    const glassTexData = new Float32Array(maxGlassPanes * 3 * 4);
-    const glassCircles = [];
-    for (let i = 0; i < glassCount; i++) {
-      const { box, angle } = panes[i];
-      glassTexData.set(box, i * 4);
-      const optOff = (maxGlassPanes + i) * 4;
-      glassTexData.set(glassAbsorption[i], optOff);
-      glassTexData[optOff + 3] = angle;
-      const tintOff = (maxGlassPanes * 2 + i) * 4;
-      glassTexData.set(glassTint[i], tintOff);
-      glassCircles.push([box[0], box[1], Math.hypot(box[2], box[3])]);
-    }
     const baseColor = colorStudy?.base ?? [.035, .055, .082];
     const floorColor = colorStudy?.floor ?? [.024, .033, .052];
 
     sceneData = {
-      unit, screenSize: [width / unit, height / unit], lightingSize,
+      unit, clientWidth: width, heroCenterDoc,
+      screenSize: [width / unit, height / unit], lightingSize,
       sceneSize: [width / unit, sceneHeight / unit], height, sceneHeight, scrollMargin,
-      blockers, fixtures, reflectors, opticsBox, panes,
-      geometryVersion: ++geometryVersion, blockerTexData, glassTexData, glassCircles,
+      blockers, sortedBlockers, blockerCount, fixtures, reflectors, opticsBox, panes, glassCount, glassTint,
+      geometryVersion: ++geometryVersion, texUploadVersion: 0, lastBandScroll: NaN,
+      blockerTexData: blockerTexBuf, glassTexData: glassTexBuf,
+      viewBlockerCount: blockerCount, viewGlassCount: glassCount,
+      viewBlockers: [], viewGlassCircles: [],
       geometry: {
         baseColor: ["3f", ...baseColor],
         floorColor: ["3f", ...floorColor],
@@ -2026,119 +2250,206 @@ void main() {
     return clippedCorners & corner ? 0 : radius;
   }
 
-  function blocked(from, to, blockers) {
-    const dx = to[0] - from[0];
-    const dy = to[1] - from[1];
-    const left = Math.min(from[0], to[0]);
-    const right = Math.max(from[0], to[0]);
-    const top = Math.min(from[1], to[1]);
-    const bottom = Math.max(from[1], to[1]);
-    for (const [x, y, halfWidth, halfHeight, radius, clippedCorners] of blockers) {
-      if (right < x - halfWidth || left > x + halfWidth || bottom < y - halfHeight || top > y + halfHeight) continue;
-      const entranceX = dx ? (x - Math.sign(dx) * halfWidth - from[0]) / dx : -Infinity;
-      const exitX = dx ? (x + Math.sign(dx) * halfWidth - from[0]) / dx : Infinity;
-      const entranceY = dy ? (y - Math.sign(dy) * halfHeight - from[1]) / dy : -Infinity;
-      const exitY = dy ? (y + Math.sign(dy) * halfHeight - from[1]) / dy : Infinity;
-      const entry = Math.max(0, entranceX, entranceY);
-      const exit = Math.min(1, exitX, exitY);
+  function blocked(from, to, sortedBlockers) {
+    const fx = from[0], fy = from[1];
+    const tx = to[0], ty = to[1];
+    const dx = tx - fx;
+    const dy = ty - fy;
+    const left = fx < tx ? fx : tx;
+    const right = fx > tx ? fx : tx;
+    const top = fy < ty ? fy : ty;
+    const bottom = fy > ty ? fy : ty;
+    const invDx = dx ? 1 / dx : 0;
+    const invDy = dy ? 1 / dy : 0;
+    const signDx = dx > 0 ? 1 : dx < 0 ? -1 : 0;
+    const signDy = dy > 0 ? 1 : dy < 0 ? -1 : 0;
+    const segLenSq = dx * dx + dy * dy;
+    const n = sortedBlockers.length;
+    for (let i = 0; i < n; i++) {
+      const b = sortedBlockers[i];
+      if (b.minY > bottom) break;
+      if (b.maxY < top) continue;
+      const x = b.x, y = b.y, halfWidth = b.w, halfHeight = b.h;
+      if (right < x - halfWidth || left > x + halfWidth) continue;
+      const entranceX = dx ? (x - signDx * halfWidth - fx) * invDx : -Infinity;
+      const exitX = dx ? (x + signDx * halfWidth - fx) * invDx : Infinity;
+      const entranceY = dy ? (y - signDy * halfHeight - fy) * invDy : -Infinity;
+      const exitY = dy ? (y + signDy * halfHeight - fy) * invDy : Infinity;
+      let entry = entranceX > entranceY ? entranceX : entranceY;
+      if (entry < 0) entry = 0;
+      let exit = exitX < exitY ? exitX : exitY;
+      if (exit > 1) exit = 1;
       if (entry > exit) continue;
-      const localX = from[0] + entry * dx - x, localY = from[1] + entry * dy - y;
-      const r = blockerRadius(localX, localY, radius, clippedCorners);
-      const cornerX = Math.abs(localX) - halfWidth + r;
-      const cornerY = Math.abs(localY) - halfHeight + r;
-      const gap = cornerX * cornerX + cornerY * cornerY - r * r;
-      let hit = entry;
-      if (r && cornerX > 0 && cornerY > 0 && gap > 0) {
-        const along = Math.sign(localX) * cornerX * dx + Math.sign(localY) * cornerY * dy;
-        const discriminant = along * along - (dx * dx + dy * dy) * gap;
-        if (along >= 0 || discriminant < 0) continue;
-        hit += gap / (-along + Math.sqrt(discriminant));
-        if (hit > exit) continue;
+      if (b.r) {
+        const localX = fx + entry * dx - x, localY = fy + entry * dy - y;
+        const r = blockerRadius(localX, localY, b.r, b.c);
+        if (r) {
+          const cornerX = Math.abs(localX) - halfWidth + r;
+          const cornerY = Math.abs(localY) - halfHeight + r;
+          const gap = cornerX * cornerX + cornerY * cornerY - r * r;
+          if (cornerX > 0 && cornerY > 0 && gap > 0) {
+            const along = (localX < 0 ? -1 : localX > 0 ? 1 : 0) * cornerX * dx +
+                          (localY < 0 ? -1 : localY > 0 ? 1 : 0) * cornerY * dy;
+            const discriminant = along * along - segLenSq * gap;
+            if (along >= 0 || discriminant < 0) continue;
+            if (entry + gap / (-along + Math.sqrt(discriminant)) > exit) continue;
+          }
+        }
       }
       return true;
     }
     return false;
   }
 
-  function wallClearance(point) {
-    let distance = Infinity;
-    for (const [x, y, w, h, radius, clippedCorners] of sceneData.blockers) {
-      const localX = point[0] - x, localY = point[1] - y;
-      const r = blockerRadius(localX, localY, radius, clippedCorners);
-      const dx = Math.abs(localX) - w + r;
-      const dy = Math.abs(localY) - h + r;
-      distance = Math.min(distance, Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(0, Math.max(dx, dy)) - r);
+  function wallClearance(point, maxNeeded = Infinity) {
+    const px = point[0], py = point[1];
+    const sorted = sceneData.sortedBlockers;
+    const n = sorted.length;
+    let distance = maxNeeded;
+    for (let i = 0; i < n; i++) {
+      const b = sorted[i];
+      if (b.minY - py >= distance) break;
+      if (py - b.maxY >= distance) continue;
+      const localX = px - b.x;
+      const absX = localX < 0 ? -localX : localX;
+      const baseDx = absX - b.w;
+      if (baseDx >= distance) continue;
+      const localY = py - b.y;
+      const absY = localY < 0 ? -localY : localY;
+      const baseDy = absY - b.h;
+      if (baseDy >= distance) continue;
+      let d;
+      if (b.r === 0) {
+        if (baseDx > 0 && baseDy > 0) d = Math.sqrt(baseDx * baseDx + baseDy * baseDy);
+        else d = baseDx > baseDy ? baseDx : baseDy;
+      } else {
+        const r = blockerRadius(localX, localY, b.r, b.c);
+        const dx = baseDx + r;
+        const dy = baseDy + r;
+        const ox = dx > 0 ? dx : 0;
+        const oy = dy > 0 ? dy : 0;
+        const inner = dx > dy ? dx : dy;
+        d = (ox > 0 && oy > 0 ? Math.sqrt(ox * ox + oy * oy) : ox + oy) + (inner < 0 ? inner : 0) - r;
+      }
+      if (d < distance) {
+        distance = d;
+        if (distance <= 0) return distance;
+      }
     }
     return distance;
   }
 
   function glassFilter(from, to, distance) {
-    const attenuation = [1, 1, 1];
+    glassAttenScratch[0] = 1;
+    glassAttenScratch[1] = 1;
+    glassAttenScratch[2] = 1;
     const { opticsBox, panes } = sceneData;
-    for (const [i, { box: [x, y, w, h], angle }] of panes.entries()) {
-      const reach = Math.hypot(w,h);
-      if (Math.min(from[0],to[0]) > x+reach || Math.max(from[0],to[0]) < x-reach ||
-          Math.min(from[1],to[1]) > y+reach || Math.max(from[1],to[1]) < y-reach) continue;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const local = ([px, py]) => [(px - x) * cos + (py - y) * sin, (py - y) * cos - (px - x) * sin];
-      const a = local(from);
-      const b = local(to);
+    const fx = from[0], fy = from[1], tx = to[0], ty = to[1];
+    const minX = fx < tx ? fx : tx, maxX = fx > tx ? fx : tx;
+    const minY = fy < ty ? fy : ty, maxY = fy > ty ? fy : ty;
+    const scale = distance * 1.06 / opticsBox[2];
+    const n = panes.length;
+    for (let i = 0; i < n; i++) {
+      const p = panes[i];
+      const r = p.reach;
+      if (minX > p.x + r || maxX < p.x - r || minY > p.y + r || maxY < p.y - r) continue;
+      const cos = p.cos, sin = p.sin;
+      const ax = (fx - p.x) * cos + (fy - p.y) * sin;
+      const ay = (fy - p.y) * cos - (fx - p.x) * sin;
+      const bx = (tx - p.x) * cos + (ty - p.y) * sin;
+      const by = (ty - p.y) * cos - (tx - p.x) * sin;
       let begin = 0;
       let end = 1;
-      for (const [axis, extent] of [w, h].entries()) {
-        const delta = b[axis] - a[axis];
-        if (Math.abs(delta) < 1e-9) {
-          if (Math.abs(a[axis]) > extent) end = 0;
-          continue;
-        }
-        const near = (-extent - a[axis]) / delta;
-        const far = (extent - a[axis]) / delta;
-        begin = Math.max(begin, Math.min(near, far));
-        end = Math.min(end, Math.max(near, far));
+      const dx = bx - ax;
+      if (Math.abs(dx) < 1e-9) {
+        if (Math.abs(ax) > p.w) end = 0;
+      } else {
+        const near = (-p.w - ax) / dx;
+        const far = (p.w - ax) / dx;
+        const lo = near < far ? near : far;
+        const hi = near > far ? near : far;
+        if (lo > begin) begin = lo;
+        if (hi < end) end = hi;
       }
-      const thickness = Math.max(0, end - begin) * distance * 1.06 / opticsBox[2];
-      for (let channel = 0; channel < 3; channel++) {
-        attenuation[channel] *= Math.exp(-thickness * glassAbsorption[i][channel]);
+      const dy = by - ay;
+      if (Math.abs(dy) < 1e-9) {
+        if (Math.abs(ay) > p.h) end = 0;
+      } else {
+        const near = (-p.h - ay) / dy;
+        const far = (p.h - ay) / dy;
+        const lo = near < far ? near : far;
+        const hi = near > far ? near : far;
+        if (lo > begin) begin = lo;
+        if (hi < end) end = hi;
       }
+      if (end <= begin) continue;
+      const thickness = (end - begin) * scale;
+      const abs = glassAbsorption[i];
+      glassAttenScratch[0] *= Math.exp(-thickness * abs[0]);
+      glassAttenScratch[1] *= Math.exp(-thickness * abs[1]);
+      glassAttenScratch[2] *= Math.exp(-thickness * abs[2]);
     }
-    return attenuation;
+    return glassAttenScratch;
   }
 
   function reflectance(direct, pointLights) {
     if (!bounceEnabled) return null;
-    const samples = new Float32Array(reflectorSamples * maxReflectors * 4);
-    const sources = direct.map(({ shape, color, kind }) => ({ x: shape[0], y: shape[1], color, power: kind === 1 ? .19 : 1 }));
-    for (const { disk: [x, y, radius, intensity], color, falloffScale } of pointLights) {
+    reflectorBuf.fill(0);
+    reflectorSources.length = 0;
+    for (let i = 0; i < direct.length; i++) {
+      const d = direct[i];
+      reflectorSources.push({ x: d.shape[0], y: d.shape[1], color: d.color, power: d.kind === 1 ? .19 : 1, falloffScale: 1 });
+    }
+    for (let i = 0; i < pointLights.length; i++) {
+      const pl = pointLights[i];
+      const disk = pl.disk;
+      const radius = disk[2], intensity = disk[3];
       if (radius <= 0 || intensity <= 0) continue;
-      for (const offset of [-.72, 0, .72]) {
-        sources.push({ x: x + offset * radius, y, color, power: .43 * intensity, falloffScale });
-      }
+      const x = disk[0], y = disk[1], color = pl.color, power = .43 * intensity, falloffScale = pl.falloffScale ?? 1;
+      reflectorSources.push({ x: x - .72 * radius, y, color, power, falloffScale });
+      reflectorSources.push({ x, y, color, power, falloffScale });
+      reflectorSources.push({ x: x + .72 * radius, y, color, power, falloffScale });
     }
-
-    for (const [row, { box: [x, y, w, h], color }] of sceneData.reflectors.entries()) {
+    const sortedBlockers = sceneData.sortedBlockers;
+    const reflectors = sceneData.reflectors;
+    const srcCount = reflectorSources.length;
+    const invSamples = 1 / (reflectorSamples - 1);
+    for (let row = 0; row < reflectors.length; row++) {
+      const { box, color } = reflectors[row];
+      const rx = box[0], ry = box[1], rw = box[2], rh = box[3];
+      const py = ry - rh - .00025;
+      pointScratch[1] = py;
       for (let sample = 0; sample < reflectorSamples; sample++) {
-        const point = [x + w * (2 * sample / (reflectorSamples - 1) - 1), y - h - .00025];
+        const px = rx + rw * (2 * sample * invSamples - 1);
+        pointScratch[0] = px;
         const index = (row * reflectorSamples + sample) * 4;
-        for (const source of sources) {
-          const facing = point[1] - source.y;
+        for (let s = 0; s < srcCount; s++) {
+          const source = reflectorSources[s];
+          const facing = py - source.y;
           if (facing <= .002) continue;
-          const distance = Math.hypot(point[0] - source.x, facing);
-          const falloffDistance = distance * (source.falloffScale ?? 1);
-          if (falloffDistance > .72 || blocked(point, [source.x, source.y], sceneData.blockers)) continue;
-          const gain = source.power * facing / distance / (1 + (falloffDistance / .16) ** 2);
-          const filter = glassFilter(point, [source.x, source.y], distance);
-          for (let channel = 0; channel < 3; channel++) {
-            samples[index + channel] += color[channel] * source.color[channel] * gain * filter[channel];
-          }
+          const dx = px - source.x;
+          const distance = Math.sqrt(dx * dx + facing * facing);
+          const falloffDistance = distance * source.falloffScale;
+          if (falloffDistance > .72) continue;
+          targetScratch[0] = source.x;
+          targetScratch[1] = source.y;
+          if (blocked(pointScratch, targetScratch, sortedBlockers)) continue;
+          const t = falloffDistance / .16;
+          const gain = source.power * facing / distance / (1 + t * t);
+          const filter = glassFilter(pointScratch, targetScratch, distance);
+          reflectorBuf[index] += color[0] * source.color[0] * gain * filter[0];
+          reflectorBuf[index + 1] += color[1] * source.color[1] * gain * filter[1];
+          reflectorBuf[index + 2] += color[2] * source.color[2] * gain * filter[2];
         }
-        for (let channel = 0; channel < 3; channel++) {
-          const energy = samples[index + channel];
-          samples[index + channel] = energy / (1 + energy);
-        }
+        const e0 = reflectorBuf[index];
+        const e1 = reflectorBuf[index + 1];
+        const e2 = reflectorBuf[index + 2];
+        reflectorBuf[index] = e0 / (1 + e0);
+        reflectorBuf[index + 1] = e1 / (1 + e1);
+        reflectorBuf[index + 2] = e2 / (1 + e2);
       }
     }
-    return samples;
+    return reflectorBuf;
   }
 
   function emittersFor(scroll, height) {
@@ -2146,7 +2457,10 @@ void main() {
   }
 
   function pointLightRadius(x, y) {
-    return Math.max(0, Math.min(.019, wallClearance([x, y]) - .00025));
+    pointScratch[0] = x;
+    pointScratch[1] = y;
+    const clearance = wallClearance(pointScratch, .01925);
+    return clearance <= .00025 ? 0 : Math.min(.019, clearance - .00025);
   }
 
   function pointLightsFor(scroll) {
@@ -2162,7 +2476,9 @@ void main() {
       const radius = pointLightRadius(px, py);
       if (radius <= 0) continue;
       placed.push({ disk: [px, py, radius, 1], color: pin.color });
-      nearest = Math.min(nearest, Math.hypot(px - x, py - y));
+      const dx = px - x, dy = py - y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < nearest) nearest = d;
     }
     // Hand the light off to its pinned copy when the two positions coincide.
     const separation = Math.min(1, Math.max(0, (nearest - .006) / .044));
@@ -2173,7 +2489,7 @@ void main() {
   function advanceLight(time, screenSize, unit) {
     const dx = destination[0] - light[0];
     const dy = destination[1] - light[1];
-    if (reducedMotion.matches || Math.hypot(dx * screenSize[0], dy * screenSize[1]) * unit <= .75) {
+    if (reducedMotion.matches || Math.sqrt((dx * screenSize[0]) ** 2 + (dy * screenSize[1]) ** 2) * unit <= .75) {
       [light[0], light[1]] = destination;
       previousMotionTime = undefined;
       return false;
@@ -2186,11 +2502,27 @@ void main() {
     return true;
   }
 
+  function writePackedBoid(idx, item) {
+    const row = (idx / maxBoidMembers) | 0;
+    const col = idx - row * maxBoidMembers;
+    const off = (row * boidTextureWidth + col) * 4;
+    boidMembersBuf[off] = item.x;
+    boidMembersBuf[off + 1] = item.y;
+    boidMembersBuf[off + 2] = item.r;
+    boidMembersBuf[off + 3] = item.energy;
+    const cOff = off + maxBoidMembers * 4;
+    boidMembersBuf[cOff] = item.color[0];
+    boidMembersBuf[cOff + 1] = item.color[1];
+    boidMembersBuf[cOff + 2] = item.color[2];
+    boidMembersBuf[cOff + 3] = 0;
+    fillLightCullRow(maxPrimaryLights + idx, item.x, item.y, item.r, boidLightReach, .012);
+  }
+
   function render(time) {
     frame = 0;
     if (!pipeline) return;
     if (needsLayout) layout();
-    const { unit, screenSize, sceneSize, height, sceneHeight, scrollMargin, lightingSize, geometry } = sceneData;
+    const { unit, clientWidth, heroCenterDoc, screenSize, sceneSize, height, sceneHeight, scrollMargin, lightingSize, geometry } = sceneData;
     const viewTop = Math.max(0, window.scrollY);
     const scroll = viewTop / unit;
     const flockMoving = flockEnabled && opticalPlaying && !reducedMotion.matches && !document.hidden;
@@ -2206,62 +2538,186 @@ void main() {
       }
     }
     const revealing = revealProgress < 1;
-    if (!fieldDirty && !revealing && flockMoving && renderTime !== undefined && time - renderTime < 31) {
+    if (!fieldDirty && !scrollDirty && !revealing && flockMoving && renderTime !== undefined && time - renderTime < 31) {
       schedule(true);
       return;
     }
+    scrollDirty = false;
     renderTime = flockMoving ? time : undefined;
+    // Extra coverage lets the browser scroll the last frame with the DOM while
+    // the renderer works on the next frame.
+    const guard = scrollMargin * .25;
+    if (sceneTop < 0 || (sceneTop > 0 && viewTop < sceneTop + guard) || viewTop + height > sceneTop + sceneHeight - guard) {
+      sceneTop = Math.max(0, Math.round(viewTop - scrollMargin));
+      canvas.style.transform = `translateY(${sceneTop}px)`;
+    }
+    const scrollOffset = sceneTop / unit;
+    partitionViewGeometry(scrollOffset, sceneSize[1]);
+
     const refined = qualityMode === "refined";
     const moving = advanceLight(time, screenSize, unit);
     const primaryPointLights = pointLightsFor(scroll);
     const flockGroups = flockEnabled
       ? flock.update(time, scroll, screenSize[1], flockMoving, pointLightReach, true)
       : [];
-    const flockLights = flockGroups.map(({ x, y, color, intensity = 1 }) => ({
-      disk: [x, y, 0, intensity], color, falloffScale: boidFalloffScale,
-    }));
-    let boidMembers;
-    if (flockGroups.length > 0) {
-      boidMembers = new Float32Array(flockGroups.length * boidTextureWidth * 4);
-      for (const [row, group] of flockGroups.entries()) {
-        const start = row * boidTextureWidth * 4;
-        boidMembers[start + maxBoidMembers * 8] = group.extent;
-        for (const [column, { x, y, color, energy }] of group.members.entries()) {
-          boidMembers.set([x, y, pointLightRadius(x, y), energy], start + column * 4);
-          boidMembers.set(color, start + (maxBoidMembers + column) * 4);
+
+    const primaryCount = Math.min(primaryPointLights.length, maxPrimaryLights);
+    let pointCount = 0;
+    for (let i = 0; i < primaryCount; i++) {
+      const pl = primaryPointLights[i];
+      const off4 = pointCount * 4;
+      pointSourcesBuf[off4] = pl.disk[0];
+      pointSourcesBuf[off4 + 1] = pl.disk[1];
+      pointSourcesBuf[off4 + 2] = pl.disk[2];
+      pointSourcesBuf[off4 + 3] = pl.disk[3];
+      const off3 = pointCount * 3;
+      pointColorsBuf[off3] = pl.color[0];
+      pointColorsBuf[off3 + 1] = pl.color[1];
+      pointColorsBuf[off3 + 2] = pl.color[2];
+      pointCount++;
+    }
+    for (let i = 0; i < flockGroups.length && pointCount < maxPointLights; i++) {
+      const g = flockGroups[i];
+      const off4 = pointCount * 4;
+      pointSourcesBuf[off4] = g.x;
+      pointSourcesBuf[off4 + 1] = g.y;
+      pointSourcesBuf[off4 + 2] = 0;
+      pointSourcesBuf[off4 + 3] = g.intensity ?? 1;
+      const off3 = pointCount * 3;
+      pointColorsBuf[off3] = g.color[0];
+      pointColorsBuf[off3 + 1] = g.color[1];
+      pointColorsBuf[off3 + 2] = g.color[2];
+      pointCount++;
+    }
+
+    let boidPack = null;
+    if (pipeline.packSplitBoids) {
+      for (let i = 0; i < primaryCount; i++) {
+        const d = primaryPointLights[i].disk;
+        if (d[2] * d[3] > 0) fillLightCullRow(i, d[0], d[1], d[2], pointLightReach, .026);
+        else {
+          lightCullBuf[i * cullTexWidth] = 0;
+          lightCullBuf[i * cullTexWidth + cullGlassCol] = 0;
         }
       }
+      plainScratch.length = 0;
+      glassScratch.length = 0;
+      const viewGlassCircles = sceneData.viewGlassCircles;
+      const gLen = viewGlassCircles.length;
+      const minVisY = scrollOffset - boidLightReach;
+      const maxVisY = scrollOffset + sceneSize[1] + boidLightReach;
+      const minVisX = -boidLightReach;
+      const maxVisX = sceneSize[0] + boidLightReach;
+      let poolUsed = 0;
+      for (let row = 0; row < flockGroups.length; row++) {
+        const members = flockGroups[row].members;
+        for (let col = 0; col < members.length && poolUsed < maxBoidSlots; col++) {
+          const m = members[col];
+          if (m.energy <= 0) continue;
+          if (m.y < minVisY || m.y > maxVisY || m.x < minVisX || m.x > maxVisX) continue;
+          const r = pointLightRadius(m.x, m.y);
+          if (r <= 0) continue;
+          let item = boidItemPool[poolUsed];
+          if (!item) boidItemPool[poolUsed] = item = { x: 0, y: 0, r: 0, energy: 0, color: null };
+          poolUsed++;
+          item.x = m.x; item.y = m.y; item.r = r; item.energy = m.energy; item.color = m.color;
+          let nearAnyGlass = false;
+          for (let gi = 0; gi < gLen; gi++) {
+            const g = viewGlassCircles[gi];
+            const lim = boidLightReach + g.r + .012;
+            const dx = m.x - g.x, dy = m.y - g.y;
+            if (dx * dx + dy * dy <= lim * lim) { nearAnyGlass = true; break; }
+          }
+          if (nearAnyGlass) glassScratch.push(item);
+          else plainScratch.push(item);
+        }
+      }
+      const plainCount = plainScratch.length;
+      const glassLen = glassScratch.length;
+      let writeIdx = 0;
+      for (let i = 0; i < plainCount; i++) writePackedBoid(writeIdx++, plainScratch[i]);
+      for (let i = 0; i < glassLen; i++) writePackedBoid(writeIdx++, glassScratch[i]);
+      splitBoidPack.totalBoids = writeIdx;
+      splitBoidPack.plainCount = plainCount;
+      splitBoidPack.glassCount = glassLen;
+      splitBoidPack.rows = writeIdx > 0 ? Math.ceil(writeIdx / maxBoidMembers) : 0;
+      splitBoidPack.cullRows = writeIdx > 0 ? maxPrimaryLights + writeIdx : primaryCount;
+      boidPack = splitBoidPack;
+    } else if (flockGroups.length > 0) {
+      const usedFloats = flockGroups.length * boidTextureWidth * 4;
+      boidMembersBuf.fill(0, 0, usedFloats);
+      for (let row = 0; row < flockGroups.length; row++) {
+        const group = flockGroups[row];
+        const start = row * boidTextureWidth * 4;
+        boidMembersBuf[start + maxBoidMembers * 8] = group.extent;
+        const members = group.members;
+        for (let col = 0; col < members.length; col++) {
+          const m = members[col];
+          const off = start + col * 4;
+          boidMembersBuf[off] = m.x;
+          boidMembersBuf[off + 1] = m.y;
+          boidMembersBuf[off + 2] = pointLightRadius(m.x, m.y);
+          boidMembersBuf[off + 3] = m.energy;
+          const cOff = start + (maxBoidMembers + col) * 4;
+          boidMembersBuf[cOff] = m.color[0];
+          boidMembersBuf[cOff + 1] = m.color[1];
+          boidMembersBuf[cOff + 2] = m.color[2];
+        }
+      }
+      legacyBoidPack.rows = flockGroups.length;
+      boidPack = legacyBoidPack;
     }
-    const pointLights = [...primaryPointLights, ...flockLights];
+
+    const fieldHeight = screenSize[1] + .58;
+    // Keep the coarse grid fixed in document space as the viewport scrolls.
+    const coarseStep = fieldHeight / 6;
+    const origin = refined ? Math.floor((scroll - .22) / coarseStep) * coarseStep : scroll - .29;
     // Update direct light immediately and refresh the more expensive diffuse bounce on its own cadence.
-    const refreshBounce = bounceEnabled && (moving || pointerBounceDirty || (flockMoving && flockLights.length > 0));
-    const rebuild = fieldDirty || (refreshBounce && time - lastBounceUpdate >= 150);
+    const refreshBounce = bounceEnabled && (moving || pointerBounceDirty || (flockMoving && flockGroups.length > 0));
+    const rebuild = fieldDirty || origin !== lastFieldOrigin || (refreshBounce && time - lastBounceUpdate >= 150);
     let reflected = null;
     let emitterTexData = null;
     if (rebuild) {
       const emitters = emittersFor(scroll, screenSize[1]);
       const emitterCount = Math.min(emitters.length, maxEmitters);
-      emitterTexData = new Float32Array(maxEmitters * 2 * 4);
+      emitterTexBuf.fill(0);
       for (let i = 0; i < emitterCount; i++) {
-        emitterTexData.set(emitters[i].shape, i * 4);
+        const sh = emitters[i].shape;
+        const off = i * 4;
+        emitterTexBuf[off] = sh[0];
+        emitterTexBuf[off + 1] = sh[1];
+        emitterTexBuf[off + 2] = sh[2];
+        emitterTexBuf[off + 3] = sh[3];
         const cOff = (maxEmitters + i) * 4;
-        emitterTexData.set(emitters[i].color, cOff);
-        emitterTexData[cOff + 3] = emitters[i].kind;
+        const col = emitters[i].color;
+        emitterTexBuf[cOff] = col[0];
+        emitterTexBuf[cOff + 1] = col[1];
+        emitterTexBuf[cOff + 2] = col[2];
+        emitterTexBuf[cOff + 3] = emitters[i].kind;
       }
+      emitterTexData = emitterTexBuf;
       if (pipeline.reflectance && bounceEnabled) {
-        const bounceLights = boidMembers ? [...primaryPointLights, ...flockGroups.flatMap((group, row) =>
-          group.members.map(({ x, y, energy, color }, column) => ({
-            disk: [x, y, boidMembers[(row * boidTextureWidth + column) * 4 + 2], energy],
-            color, falloffScale: boidFalloffScale,
-          })))] : pointLights;
-        reflected = pipeline.reflectance(emitters, bounceLights);
+        bounceLightsScratch.length = 0;
+        for (let i = 0; i < primaryPointLights.length; i++) bounceLightsScratch.push(primaryPointLights[i]);
+        for (let row = 0; row < flockGroups.length; row++) {
+          const members = flockGroups[row].members;
+          for (let col = 0; col < members.length; col++) {
+            const m = members[col];
+            const r = pointLightRadius(m.x, m.y);
+            if (r > 0 && m.energy > 0) {
+              bounceLightsScratch.push({
+                disk: [m.x, m.y, r, m.energy],
+                color: m.color,
+                falloffScale: boidFalloffScale,
+              });
+            }
+          }
+        }
+        reflected = pipeline.reflectance(emitters, bounceLightsScratch);
       }
       lastBounceUpdate = time;
+      lastFieldOrigin = origin;
       pointerBounceDirty = moving;
-      const fieldHeight = screenSize[1] + .58;
-      // Keep the coarse grid fixed in document space as the viewport scrolls.
-      const coarseStep = fieldHeight / 6;
-      const origin = refined ? Math.floor((scroll - .22) / coarseStep) * coarseStep : scroll - .29;
       environment = {
         ...geometry,
         emitterCount: ["1i", emitterCount],
@@ -2276,32 +2732,24 @@ void main() {
       titleGeometryCache.set(activeTitle, measureTitle(activeTitle, unit));
     }
     const titleLighting = titleGeometryCache.get(activeTitle) ?? { titleSampleCount: ["1i", 0] };
-    // Extra coverage lets the browser scroll the last frame with the DOM while
-    // the renderer works on the next frame.
-    const guard = scrollMargin * .25;
-    if (sceneTop < 0 || (sceneTop > 0 && viewTop < sceneTop + guard) || viewTop + height > sceneTop + sceneHeight - guard) {
-      sceneTop = Math.max(0, Math.round(viewTop - scrollMargin));
-      canvas.style.transform = `translateY(${sceneTop}px)`;
-    }
     pipeline({
       ...environment,
       ...titleLighting,
       revealProgress: ["1f", revealProgress],
-      "pointSources[0]": ["4fv", new Float32Array(pointLights.flatMap(({ disk }) => disk))],
-      "pointColors[0]": ["3fv", new Float32Array(pointLights.flatMap(({ color }) => color))],
-      pointCount: ["1i", pointLights.length],
-      primaryPointCount: ["1i", primaryPointLights.length],
+      "pointSources[0]": ["4fv", pointSourcesBuf],
+      "pointColors[0]": ["3fv", pointColorsBuf],
+      pointCount: ["1i", pointCount],
+      primaryPointCount: ["1i", primaryCount],
       boidMembers: ["1i", 5],
-      clusteredBoids: ["1i", Number(Boolean(boidMembers))],
+      clusteredBoids: ["1i", Number(flockGroups.length > 0)],
       fogPhase: ["1f", mistPhase],
-    }, reflected, sceneSize, lightingSize, sceneTop / unit, refined, rebuild, boidMembers, emitterTexData);
-    if (heroWordmark && viewTop < height * .95) {
-      const hRect = heroWordmark.getBoundingClientRect();
-      const cx = (hRect.left + hRect.width * .5) / document.documentElement.clientWidth;
-      const cy = (hRect.top + hRect.height * .5) / height;
+    }, reflected, sceneSize, lightingSize, scrollOffset, refined, rebuild, boidPack, emitterTexData);
+    if (heroWordmark && heroCenterDoc && viewTop < height * .95) {
+      const cx = heroCenterDoc[0] / clientWidth;
+      const cy = (heroCenterDoc[1] - viewTop) / height;
       const dx = light[0] - cx;
       const dy = light[1] - cy;
-      const dist = Math.hypot(dx, dy);
+      const dist = Math.sqrt(dx * dx + dy * dy);
       const scale = 1.15 + 1.35 * Math.exp(-dist * 2.2);
       const targetX = dist > .01 ? (-dx / dist) * scale : -1.15;
       const targetY = dist > .01 ? (-dy / dist) * scale * .75 : -.60;
@@ -2341,11 +2789,14 @@ void main() {
     }
     if (!revealing && !pipeline.isOpening) pipeline.warmupSecondary?.();
     if (revealing || moving || (pointerBounceDirty && bounceEnabled) ||
-        (flockMoving && (flockLights.length || flock.schoolInView))) schedule(true);
+        (flockMoving && (flockGroups.length || flock.schoolInView))) schedule(true);
   }
 
   function schedule(resolveOnly = false) {
-    if (resolveOnly !== true) fieldDirty = true;
+    if (resolveOnly !== true) {
+      fieldDirty = true;
+      lastFieldOrigin = undefined;
+    }
     if (pipeline && !frame) frame = requestAnimationFrame(render);
   }
 
@@ -2490,10 +2941,10 @@ void main() {
   start();
   new ResizeObserver(reflow).observe(document.body);
   window.addEventListener("resize", reflow);
-  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("scroll", () => { scrollDirty = true; schedule(true); }, { passive: true });
   galleryStrip?.addEventListener("scroll", reflow, { passive: true });
   document.fonts.ready.then(reflow);
-  const overControls = event => event.target.closest?.(".light-tools, .probe-seam, .environment-dialog, model-viewer, a, button, input, select");
+  const overControls = event => event.target.closest?.(".light-tools, .probe-seam, .environment-dialog, model-viewer, video, a, button, input, select");
   reducedMotion.addEventListener("change", event => {
     following = !event.matches;
     opticalPlaying = !event.matches;

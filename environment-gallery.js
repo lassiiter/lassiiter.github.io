@@ -259,6 +259,24 @@
     }
 
     const key = trigger.dataset.gallery ?? trigger.dataset.environment;
+    if (key === "immersive-home") {
+      const reels = [
+        { slug: "environments", caption: "Switchable Vistas" },
+        { slug: "home-ui", caption: "Home UI Navigation" },
+        { slug: "spatial-panels", caption: "Spatial Panels & Shading" },
+      ];
+      const items = reels.map(({ slug, caption }) => ({
+        slug,
+        caption,
+        video: true,
+        loop: true,
+        src: `radiance/environments/immersive-home/${slug}.mp4`,
+        thumbnail: `radiance/environments/immersive-home/${slug}-poster.webp`,
+      }));
+      const start = items.findIndex(item => item.slug === trigger.dataset.galleryPhoto);
+      openGallery(trigger, "Immersive Home", items, Math.max(0, start));
+      return;
+    }
     const views = galleries[key];
     if (!views?.length) return;
     const isHardware = key === "vr-hardware";
@@ -304,6 +322,46 @@
   const glassesViewer = document.querySelector("#glasses-viewer");
   const glassesModel = document.querySelector("#glasses-model");
   const glassesStatus = document.querySelector("#glasses-status");
+  const styledModels = new WeakSet();
+  let glassesStarted = false;
+
+  function syncGlassesAutoRotate() {
+    if (!glassesStarted) return;
+    glassesViewer.autoRotate = !reducedMotion.matches;
+  }
+
+  function applyGlassesMaterials() {
+    const model = glassesViewer.model;
+    if (!model || styledModels.has(model)) return;
+    styledModels.add(model);
+    const lens = model.getMaterialByName("Lens_6439I_GLTF");
+    if (lens) {
+      // Keep the clear lenses from picking up an opaque white transmission pass.
+      lens.setTransmissionFactor(0);
+      lens.setAlphaMode("BLEND");
+      lens.pbrMetallicRoughness.setBaseColorFactor([.72, .76, .8, .07]);
+    }
+    const clearFrame = model.getMaterialByName("S31_GLTF");
+    if (clearFrame) {
+      clearFrame.setClearcoatFactor(.35);
+      clearFrame.setTransmissionFactor(.72);
+      clearFrame.pbrMetallicRoughness.setBaseColorFactor([.76, .79, .82, 1]);
+      clearFrame.pbrMetallicRoughness.setRoughnessFactor(.1);
+    } else {
+      // On opaque frames, keep the tiny camera cover glass off the full-screen transmission pass.
+      const cameraLens = model.getMaterialByName("Lens_Camera_Supernova_GLTF");
+      if (cameraLens) {
+        cameraLens.setTransmissionFactor(0);
+        cameraLens.setAlphaMode("BLEND");
+        cameraLens.pbrMetallicRoughness.setBaseColorFactor([.75, .78, .82, .12]);
+      }
+    }
+    const blackFrame = model.getMaterialByName("N501_GLTF");
+    if (blackFrame) {
+      blackFrame.pbrMetallicRoughness.setBaseColorFactor([.018, .019, .021, 1]);
+      blackFrame.pbrMetallicRoughness.setRoughnessFactor(.19);
+    }
+  }
 
   function selectGlassesModel() {
     const { value, selectedOptions } = glassesModel;
@@ -311,6 +369,8 @@
     glassesStage?.classList.add("is-loading");
     glassesStage?.classList.remove("is-loaded", "is-error");
     glassesStatus.textContent = "Loading 3D model…";
+    glassesViewer.autoRotateDelay = 0;
+    glassesViewer.resetTurntableRotation?.(0);
     glassesViewer.setAttribute("alt", `Wayfarer glasses, ${option.textContent}`);
     glassesViewer.setAttribute("camera-orbit", option.dataset.orbit);
     glassesViewer.setAttribute("environment-image", option.dataset.environment);
@@ -318,13 +378,18 @@
   }
 
   async function startGlassesViewer() {
+    if (glassesStarted) return;
+    glassesStarted = true;
+    glassesObserver.disconnect();
     glassesStage?.classList.add("is-loading");
     glassesStatus.textContent = "Loading 3D viewer…";
     try {
-      await import("./radiance/hardware/glasses/vendor/model-viewer-4.4.0.min.js");
+      await import("./radiance/hardware/glasses/vendor/model-viewer-4.4.0.min.js?v=async-compile-2");
+      syncGlassesAutoRotate();
       glassesModel.disabled = false;
       selectGlassesModel();
     } catch {
+      glassesStarted = false;
       glassesStage?.classList.remove("is-loading");
       glassesStage?.classList.add("is-error");
       glassesStatus.textContent = "The 3D viewer could not start.";
@@ -333,33 +398,61 @@
 
   const glassesObserver = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return;
-    glassesObserver.disconnect();
     startGlassesViewer();
-  }, { rootMargin: "240px" });
+  }, { rootMargin: "600px" });
   glassesObserver.observe(glassesViewer);
 
+  // Warm the 3D viewer quietly after the lighting engine finishes initial startup,
+  // avoiding both initial-paint contention and mid-scroll context creation stutters.
+  if (!navigator.connection?.saveData) {
+    let lastScrollTime = 0;
+    const trackScroll = () => { lastScrollTime = performance.now(); };
+    window.addEventListener("scroll", trackScroll, { passive: true });
+    let warmupScheduled = false;
+    const scheduleWarmup = () => {
+      if (warmupScheduled || glassesStarted) return;
+      warmupScheduled = true;
+      const tryStart = () => {
+        if (glassesStarted) {
+          window.removeEventListener("scroll", trackScroll);
+          return;
+        }
+        if (performance.now() - lastScrollTime < 260) {
+          setTimeout(tryStart, 260);
+          return;
+        }
+        window.removeEventListener("scroll", trackScroll);
+        startGlassesViewer();
+      };
+      setTimeout(() => {
+        if ("requestIdleCallback" in window) requestIdleCallback(tryStart, { timeout: 1500 });
+        else tryStart();
+      }, 450);
+    };
+    if (document.body.classList.contains("radiance-ui-ready")) {
+      scheduleWarmup();
+    } else {
+      const readyObserver = new MutationObserver(() => {
+        if (!document.body.classList.contains("radiance-ui-ready")) return;
+        readyObserver.disconnect();
+        scheduleWarmup();
+      });
+      readyObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      setTimeout(() => {
+        readyObserver.disconnect();
+        scheduleWarmup();
+      }, 2600);
+    }
+  }
+
+  reducedMotion.addEventListener("change", syncGlassesAutoRotate);
   glassesModel.addEventListener("change", selectGlassesModel);
+  glassesViewer.addEventListener("camera-change", event => {
+    if (event.detail?.source === "user-interaction") glassesViewer.autoRotateDelay = 2600;
+  });
+  glassesViewer.addEventListener("before-compile", applyGlassesMaterials);
   glassesViewer.addEventListener("load", () => queueMicrotask(() => {
-    const model = glassesViewer.model;
-    const lens = model?.getMaterialByName("Lens_6439I_GLTF");
-    if (lens) {
-      // Keep the clear lenses from picking up an opaque white transmission pass.
-      lens.setTransmissionFactor(0);
-      lens.setAlphaMode("BLEND");
-      lens.pbrMetallicRoughness.setBaseColorFactor([.72, .76, .8, .07]);
-    }
-    const clearFrame = model?.getMaterialByName("S31_GLTF");
-    if (clearFrame) {
-      clearFrame.setClearcoatFactor(.35);
-      clearFrame.setTransmissionFactor(.72);
-      clearFrame.pbrMetallicRoughness.setBaseColorFactor([.76, .79, .82, 1]);
-      clearFrame.pbrMetallicRoughness.setRoughnessFactor(.1);
-    }
-    const blackFrame = model?.getMaterialByName("N501_GLTF");
-    if (blackFrame) {
-      blackFrame.pbrMetallicRoughness.setBaseColorFactor([.018, .019, .021, 1]);
-      blackFrame.pbrMetallicRoughness.setRoughnessFactor(.19);
-    }
+    applyGlassesMaterials();
     glassesViewer.jumpCameraToGoal();
     glassesStage?.classList.remove("is-loading", "is-error");
     glassesStage?.classList.add("is-loaded");
@@ -376,14 +469,14 @@
   const keynote = frame.querySelector(".featured-keynote-play");
   const cover = keynote.querySelector("img");
   const playLabel = keynote.querySelector(".featured-keynote-service");
-  const speakerLabel = featured.querySelector(".featured-keynote-speaker");
-  const switchClip = featured.querySelector(".featured-keynote-switch");
+  const clipSelect = featured.querySelector("#featured-keynote-select");
   const watchLink = featured.querySelector(".featured-keynote-watch");
   const clips = [
     {
       speaker: "Mark Zuckerberg",
       video: keynote.dataset.videoSrc,
       poster: cover.getAttribute("src"),
+      alt: cover.getAttribute("alt"),
       dimensions: [cover.getAttribute("width"), cover.getAttribute("height")],
       watch: keynote.href,
     },
@@ -391,6 +484,7 @@
       speaker: "Andrew Bosworth",
       video: "radiance/keynotes/andrew-bosworth.mp4",
       poster: "radiance/keynotes/andrew-bosworth-poster.webp",
+      alt: "Andrew Bosworth presenting Meta Quest Immersive Home on stage at Connect 2025.",
       dimensions: [1953, 1022],
       watch: "https://www.youtube.com/watch?v=KWdUxc24dIw&t=2592s",
     },
@@ -398,11 +492,9 @@
   let currentClip = 0;
   let stopPlayback;
 
-  switchClip.hidden = false;
-  switchClip.addEventListener("click", () => {
-    currentClip = 1 - currentClip;
+  function selectKeynoteClip(index) {
+    currentClip = clips[index] ? index : 0;
     const clip = clips[currentClip];
-    const next = clips[1 - currentClip];
 
     frame.replaceChildren(keynote);
     stopPlayback?.();
@@ -411,13 +503,12 @@
     keynote.setAttribute("aria-label", `Play ${clip.speaker}’s Immersive Home clip`);
     playLabel.textContent = "Play keynote";
     cover.src = clip.poster;
+    cover.alt = clip.alt;
     [cover.width, cover.height] = clip.dimensions;
-    speakerLabel.textContent = `${clip.speaker} · Connect 2025`;
     watchLink.href = clip.watch;
-    switchClip.classList.toggle("is-previous", currentClip === 1);
-    switchClip.setAttribute("aria-label", `Switch to ${next.speaker}’s keynote clip`);
-    switchClip.title = `Switch to ${next.speaker}`;
-  });
+  }
+
+  clipSelect?.addEventListener("change", () => selectKeynoteClip(Number(clipSelect.value)));
 
   keynote.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
