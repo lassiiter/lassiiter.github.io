@@ -4,6 +4,8 @@ Personal portfolio for **Tristan Lassiter**, Staff Technical Artist at Meta Real
 
 The site is a zero-build, zero-framework static page (vanilla HTML, CSS, ES JavaScript, and WebGL 2) whose background is a real-time **2D Radiance Cascades** global-illumination engine driven directly by the page's DOM geometry.
 
+![Live WebGL 2 2D Radiance Cascades chamber showing analytic soft shadows, cobalt reflector bounce, and stained-glass spectral dispersion](radiance/mini-chamber.webp)
+
 ---
 
 ## How the Radiance Cascades Renderer Works
