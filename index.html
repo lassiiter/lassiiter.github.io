@@ -21,14 +21,14 @@
   <meta name="twitter:description" content="Staff Technical Artist at Meta Reality Labs leading technical direction across real-time rendering, USD pipelines, and AI-driven 3D workflows.">
   <meta name="twitter:image" content="https://lassiiter.github.io/radiance/quest-oceanarium.webp">
   <link rel="stylesheet" href="radiance-portfolio.css?v=release-4">
-  <link rel="stylesheet" href="radiance-minimal.css?v=release-27">
-  <link rel="stylesheet" href="environment-gallery.css?v=release-6">
+  <link rel="stylesheet" href="radiance-minimal.css?v=release-30">
+  <link rel="stylesheet" href="environment-gallery.css?v=release-8">
   <script src="radiance-webgl.js?v=release-4" fetchpriority="high" defer></script>
   <script src="radiance-color-studies.js?v=release-2" fetchpriority="high" defer></script>
-  <script src="radiance-flock.js?v=release-7" fetchpriority="high" defer></script>
-  <script src="radiance-portfolio.js?v=release-9" fetchpriority="high" defer></script>
-  <script src="radiance-minimal.js?v=release-1" defer></script>
-  <script src="environment-gallery.js?v=release-5" defer></script>
+  <script src="radiance-flock.js?v=release-8" fetchpriority="high" defer></script>
+  <script src="radiance-portfolio.js?v=release-10" fetchpriority="high" defer></script>
+  <script src="radiance-minimal.js?v=release-2" defer></script>
+  <script src="environment-gallery.js?v=release-8" defer></script>
 </head>
 <body id="top" data-layout="aperture" data-layout-palette="prism">
   <div id="radiance-world" aria-hidden="true"><canvas id="radiance-page" hidden></canvas></div>
@@ -38,13 +38,15 @@
     <nav aria-label="Portfolio">
       <a href="#professional">Professional work</a>
       <a href="#projects">Projects</a>
+      <a href="#art">Real-time Art</a>
       <a href="#experience">Experience</a>
       <a href="#contact">Contact</a>
     </nav>
-    <nav class="mast-links" aria-label="Resume and profiles">
-      <a class="mast-resume" href="assets/Tristan%20Lassiter%20Resume.pdf" target="_blank" rel="noopener">Resume</a>
+    <nav class="mast-links" aria-label="Profiles and resume">
       <a href="https://github.com/lassiiter" target="_blank" rel="noopener">GitHub</a>
       <a href="https://www.linkedin.com/in/tristan-lassiter" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://lassiter.artstation.com/" target="_blank" rel="noopener">ArtStation</a>
+      <a class="mast-resume" href="assets/Tristan%20Lassiter%20Resume.pdf" target="_blank" rel="noopener">Resume</a>
     </nav>
   </header>
 
@@ -379,6 +381,83 @@
       </div>
     </section>
 
+    <section class="section" id="art" aria-labelledby="art-title">
+      <div class="partition" aria-hidden="true"><i data-baffle></i><i data-baffle></i><i data-emitter="lime"></i></div>
+      <i class="aperture-extra scene-glass flight-glass" data-scene-glass="lime" data-angle=".34" aria-hidden="true"></i>
+      <i class="aperture-extra scene-glass flight-glass-secondary" data-scene-glass="cyan" data-angle="-.32" aria-hidden="true"></i>
+      <i class="aperture-extra flight-wall" data-aperture-baffle aria-hidden="true"></i>
+      <h2 id="art-title"><span data-light-text="lime" data-aperture-light>Real-time Art</span></h2>
+      <div class="entries art-list">
+        <article class="project">
+          <div class="professional-copy">
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <p class="role-name">Unreal Engine 5.7 / Real-Time Craft / Lookdev</p>
+            <p class="art-summary">Selected environments, shaders, hero assets, and procedural materials from <a href="https://lassiter.artstation.com/" target="_blank" rel="noopener">ArtStation</a>.</p>
+          </div>
+          <div class="art-gallery professional-media">
+            <i class="row-edge" data-baffle aria-hidden="true"></i>
+            <div class="art-grid" id="art-images">
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="snowy-forest" aria-haspopup="dialog" aria-label="View Snowy Forest breakdowns and videos">
+                  <img data-aperture-baffle src="radiance/art/snowy-forest/cover.webp" width="768" height="432" loading="lazy" decoding="async" alt="Snow-covered boulders, winter trees, and misty mountain cliffs built in Unreal Engine 5.7.">
+                  <video class="project-preview-video" data-preview-src="radiance/art/snowy-forest/loop.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+                </button>
+                <figcaption>Snowy Forest · UE 5.7</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="feudal-japan-shrine" aria-haspopup="dialog" aria-label="View Feudal Japan Shrine renders">
+                  <img data-aperture-baffle src="radiance/art/feudal-japan-shrine/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Misty forested Feudal Japan shrine with weathered torii gates, stone lanterns, and candlelight.">
+                </button>
+                <figcaption>Feudal Japan Shrine</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="modular-scifi-hall" aria-haspopup="dialog" aria-label="View Modular Sci-fi Hall renders and kit breakdown">
+                  <img data-aperture-baffle src="radiance/art/modular-scifi-hall/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Red and cyan lit modular sci-fi corridor built in Unreal Engine.">
+                </button>
+                <figcaption>Modular Sci-fi Hall</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="chrono-drone" aria-haspopup="dialog" aria-label="View Chrono Assistant Drone renders">
+                  <img data-aperture-baffle src="radiance/art/chrono-drone/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Hard-surface spherical sci-fi assistant drone with glowing amber core.">
+                </button>
+                <figcaption>Chrono · Assistant Drone</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="chesterfield-couch" aria-haspopup="dialog" aria-label="View Weathered Chesterfield Couch renders">
+                  <img data-aperture-baffle src="radiance/art/chesterfield-couch/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Real-time weathered dark brown leather Chesterfield sofa rendered in Marmoset.">
+                </button>
+                <figcaption>Chesterfield Couch</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="medieval-door" aria-haspopup="dialog" aria-label="View Medieval Wooden Double Door renders">
+                  <img data-aperture-baffle src="radiance/art/medieval-door/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Arched weathered wooden double door with wrought iron hinges in a carved stone surround.">
+                </button>
+                <figcaption>Medieval Double Door</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="steampunk-lamp" aria-haspopup="dialog" aria-label="View Steampunk Lamp render">
+                  <img data-aperture-baffle src="radiance/art/steampunk-lamp/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Hanging weathered metal steampunk lamp glowing warmly amid floating dust particles.">
+                </button>
+                <figcaption>Steampunk Lamp</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="weapons" aria-haspopup="dialog" aria-label="View Weapons renders">
+                  <img data-aperture-baffle src="radiance/art/weapons/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Hard-surface sci-fi pistol with dark metallic housing, wood grip, and yellow emissive accents.">
+                </button>
+                <figcaption>Weapons</figcaption>
+              </figure>
+              <figure class="project-still">
+                <button class="environment-open" type="button" data-art="procedural-materials" aria-haspopup="dialog" aria-label="View Procedural Materials studies">
+                  <img data-aperture-baffle src="radiance/art/procedural-materials/cover.webp" width="720" height="405" loading="lazy" decoding="async" alt="Three procedural Substance Designer material spheres showing wet mossy rock, cracked marble tile, and intertwined tree roots.">
+                </button>
+                <figcaption>Procedural Materials</figcaption>
+              </figure>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section class="section" id="experience" aria-labelledby="experience-title">
       <div class="partition" aria-hidden="true"><i data-baffle></i><i data-baffle></i><i data-emitter="peach"></i></div>
       <i class="aperture-extra scene-glass" data-scene-glass="rose" data-angle="-.28" aria-hidden="true"></i>
@@ -432,7 +511,10 @@
 
   <dialog class="environment-dialog" id="environment-dialog" aria-labelledby="environment-title">
     <header class="environment-dialog-header">
-      <h2 id="environment-title"></h2>
+      <div class="environment-dialog-heading">
+        <h2 id="environment-title"></h2>
+        <a class="environment-dialog-link" id="environment-link" target="_blank" rel="noopener" hidden>View on ArtStation</a>
+      </div>
       <button type="button" data-gallery-close aria-label="Close gallery" autofocus><span aria-hidden="true">×</span></button>
     </header>
     <figure class="environment-view">

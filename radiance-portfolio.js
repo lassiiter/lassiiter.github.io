@@ -1197,7 +1197,7 @@ void main() {
   const swatches = [...lightTools.querySelectorAll("[data-light-color]")];
   const chamber = document.querySelector(".light-chamber");
   const opticsStage = document.querySelector(".optics-stage");
-  const galleryStrip = document.querySelector(".gallery-strip");
+  const galleryStrips = [...document.querySelectorAll(".gallery-strip")];
   const heroWordmark = document.querySelector(".opening h1");
   const pins = [];
   const titles = [...document.querySelectorAll("[data-light-text]")];
@@ -2099,11 +2099,12 @@ void main() {
       glassAbsorption.push(extinctionFor(color));
     }
 
-    const stripBounds = galleryStrip?.getBoundingClientRect();
+    const stripBoundsList = galleryStrips.map(strip => [strip, strip.getBoundingClientRect()]);
     for (const element of document.querySelectorAll("[data-baffle], [data-emitter], [data-aperture-baffle]")) {
       const frame = element.closest(".environment-open") ?? element;
       let { left, right, top, bottom } = frame.getBoundingClientRect();
-      const clipped = stripBounds && galleryStrip.contains(element);
+      const stripBounds = stripBoundsList.find(([strip]) => strip.contains(element))?.[1];
+      const clipped = Boolean(stripBounds);
       let clippedCorners = 0;
       if (clipped) {
         if (left < stripBounds.left) clippedCorners |= 9;
@@ -2942,7 +2943,7 @@ void main() {
   new ResizeObserver(reflow).observe(document.body);
   window.addEventListener("resize", reflow);
   window.addEventListener("scroll", () => { scrollDirty = true; schedule(true); }, { passive: true });
-  galleryStrip?.addEventListener("scroll", reflow, { passive: true });
+  for (const strip of galleryStrips) strip.addEventListener("scroll", reflow, { passive: true });
   document.fonts.ready.then(reflow);
   const overControls = event => event.target.closest?.(".light-tools, .probe-seam, .environment-dialog, model-viewer, video, a, button, input, select");
   reducedMotion.addEventListener("change", event => {

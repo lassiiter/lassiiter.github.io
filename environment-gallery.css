@@ -1,4 +1,5 @@
-.quest-gallery .project-still { position: relative; }
+.quest-gallery .project-still,
+.art-gallery .project-still { position: relative; }
 
 .professional-copy, .professional-media { position: relative; }
 :is(.professional-copy, .professional-media) > .row-edge {
@@ -6,6 +7,25 @@
 }
 .professional-copy > .row-edge { inset-block: 0; }
 .professional-media > .row-edge { inset-block: 3.1rem clamp(2rem, 12%, 5rem); }
+
+.art-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.art-gallery > .row-edge { inset-block: .35rem .5rem; }
+
+.art-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem 1rem;
+}
+@media (max-width: 640px) {
+  .art-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .art-grid { grid-template-columns: 1fr; }
+}
 
 .hardware-gallery {
   display: grid;
@@ -141,7 +161,7 @@
   .immersive-home-reels { grid-template-columns: 1fr; }
 }
 
-[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels) .environment-open > img {
+[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels, .art-grid) .environment-open > img {
   aspect-ratio: 16 / 9;
   object-fit: cover;
 }
@@ -263,6 +283,29 @@ html:has(.environment-dialog[open]) {
 }
 
 .environment-dialog-header { margin-bottom: .55rem; }
+
+.environment-dialog-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2rem .9rem;
+  min-width: 0;
+}
+
+.environment-dialog-link {
+  color: var(--link, #9ccde6);
+  font-size: .875rem;
+  text-decoration: underline;
+  text-decoration-color: var(--link-line, rgb(156 205 230 / 38%));
+  text-underline-offset: .22em;
+}
+
+.environment-dialog-link:is(:hover, :focus-visible) {
+  color: var(--link-hover, #cee8f6);
+  text-decoration-color: currentColor;
+}
+
+.environment-dialog-link[hidden] { display: none; }
 
 body[data-layout] .environment-dialog h2 {
   margin: 0;
@@ -406,14 +449,14 @@ body[data-layout] .environment-dialog h2 {
 [data-layout="aperture"] :is(.featured-keynote-frame, .environment-view-image, .environment-view-video) {
   border-radius: var(--ui-radius);
 }
-[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels, .hardware-gallery, .project-list) .environment-open {
+[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels, .hardware-gallery, .project-list, .art-grid) .environment-open {
   position: relative;
   overflow: hidden;
   border-radius: var(--ui-radius);
   outline-offset: -3px;
 }
-[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels, .hardware-gallery, .project-list) .environment-open::after { border-radius: inherit; }
-[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels, .hardware-gallery, .project-list) .environment-open:is(:hover, :focus-visible)::after {
+[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels, .hardware-gallery, .project-list, .art-grid) .environment-open::after { border-radius: inherit; }
+[data-layout="aperture"] :is(.gallery-strip, .immersive-home-reels, .hardware-gallery, .project-list, .art-grid) .environment-open:is(:hover, :focus-visible)::after {
   box-shadow: inset 0 0 0 1px var(--ui-focus);
 }
 .project-preview-video {

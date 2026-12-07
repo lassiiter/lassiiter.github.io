@@ -80,6 +80,113 @@
     ],
   };
 
+  const artGalleries = {
+    "snowy-forest": {
+      title: "Snowy Forest · UE 5.7",
+      url: "https://lassiter.artstation.com/projects/98dodL",
+      items: [
+        { file: "01-overview-1", video: true, caption: "Overview Shot 1 — UE 5.7 winter sandbox" },
+        { file: "02-overview-2", video: true, caption: "Overview Shot 2 — Procedural Nanite foliage & lighting" },
+        { file: "03-pcg-graph", caption: "PCG graph scattering Nanite procedural foliage and rocks" },
+        { file: "04-pcg-spline", video: true, caption: "PCG spline exclusion for art-directing walking paths" },
+        { file: "05-pcg-volume", video: true, caption: "PCG volume for art-directing density" },
+        { file: "06-snow-graph", caption: "Shared snow material function with world-aligned vertical blend" },
+        { file: "07-snow-mat", video: true, caption: "Shared snow material function applied across all PCG assets" },
+        { file: "08-panning", video: true, caption: "Snow surface sparkle and micro-detail pan" },
+        { file: "09-ice-shader", video: true, caption: "Real-time ice shader" },
+        { file: "10-ice-lake", video: true, caption: "Frozen lake & ice shader" },
+      ],
+    },
+    "chrono-drone": {
+      title: "Chrono · Assistant Drone",
+      url: "https://lassiter.artstation.com/projects/3ov4RB",
+      items: [
+        { file: "01", caption: "Three-quarter studio render · MoI3D, <10k polys" },
+        { file: "02", caption: "Front optical core and armored shell" },
+        { file: "03", caption: "Profile silhouette and panel bevels" },
+        { file: "04", caption: "Rear thruster housing and wear detail" },
+        { file: "05", caption: "High-angle hard-surface render" },
+      ],
+    },
+    "chesterfield-couch": {
+      title: "Weathered Chesterfield Couch",
+      url: "https://lassiter.artstation.com/projects/Dx95eG",
+      items: [
+        { file: "01", caption: "Front studio render · 2.5k quads, 2K textures" },
+        { file: "02", caption: "Three-quarter Marmoset real-time render" },
+        { file: "03", caption: "Bolster tufting and leather roughness breakup" },
+        { file: "04", caption: "Side arm and piping wear detail" },
+        { file: "05", caption: "High-to-low poly bake showcase" },
+      ],
+    },
+    "medieval-door": {
+      title: "Medieval Wooden Double Door",
+      url: "https://lassiter.artstation.com/projects/3ovVw2",
+      items: [
+        { file: "01", caption: "Front render · Modeled in Modo, rendered in Marmoset" },
+        { file: "02", caption: "Three-quarter perspective render" },
+        { file: "03", caption: "Low-key directional lighting study" },
+        { file: "04", caption: "Wrought iron scroll hardware and timber grain" },
+        { file: "05", caption: "Carved stone archway detail" },
+        { file: "06", caption: "Side profile and surface wear" },
+      ],
+    },
+    "feudal-japan-shrine": {
+      title: "Feudal Japan Shrine",
+      url: "https://lassiter.artstation.com/projects/6aLaR6",
+      items: [
+        { file: "01", caption: "Final Unreal Engine lighting pass · Tileable texture workflow" },
+        { file: "02", caption: "Misty torii gate and lantern pathway" },
+        { file: "03", caption: "Sanctuary courtyard view" },
+        { file: "04", caption: "Candlelit stone steps and mossy shrines" },
+        { file: "05", caption: "Forest atmosphere and volumetric shafts" },
+        { file: "06", caption: "Tileable material breakdown" },
+      ],
+    },
+    "modular-scifi-hall": {
+      title: "Modular Sci-fi Hall",
+      url: "https://lassiter.artstation.com/projects/vgoBE",
+      items: [
+        { file: "01", caption: "Color-graded UE4 modular sci-fi corridor" },
+        { file: "02", caption: "Modular kit breakdown — wall, floor & railing assets" },
+        { file: "03", caption: "Modular kit breakdown — ceiling & structural trim" },
+      ],
+    },
+    "steampunk-lamp": {
+      title: "Steampunk Lamp",
+      url: "https://lassiter.artstation.com/projects/XZZeL",
+      items: [
+        { file: "01", caption: "Hanging steampunk lantern · Procedural Modo materials" },
+      ],
+    },
+    weapons: {
+      title: "Weapons",
+      url: "https://lassiter.artstation.com/",
+      items: [
+        { file: "01", caption: "Sci-fi Pistol · MOP Boolean & round-edge shader workflow", url: "https://lassiter.artstation.com/projects/YaB1gq" },
+        { file: "02", caption: "Sci-fi Pistol · Three-quarter Marmoset render", url: "https://lassiter.artstation.com/projects/YaB1gq" },
+        { file: "03", caption: "Triple Barrel Shotgun · Hard-surface Marmoset render", url: "https://lassiter.artstation.com/projects/YaBmdb" },
+        { file: "04", caption: "Sci-fi Rifle · Final real-time render", url: "https://lassiter.artstation.com/projects/qa1WP" },
+        { file: "05", caption: "Sci-fi Rifle · Receiver and optic detail", url: "https://lassiter.artstation.com/projects/qa1WP" },
+        { file: "06", caption: "Sci-fi Rifle · Real-time topology wireframe", url: "https://lassiter.artstation.com/projects/qa1WP" },
+      ],
+    },
+    "procedural-materials": {
+      title: "Procedural Materials",
+      url: "https://lassiter.artstation.com/",
+      items: [
+        { file: "01", caption: "Marble Tile · 100% Substance Designer", url: "https://lassiter.artstation.com/projects/aRy8wk" },
+        { file: "02", caption: "Tree Roots · 100% Substance Designer", url: "https://lassiter.artstation.com/projects/3obxZA" },
+        { file: "03", caption: "Tree Roots · Substance layer breakdown", url: "https://lassiter.artstation.com/projects/3obxZA" },
+        { file: "04", caption: "Wet Mossy Rock · 100% Substance Designer", url: "https://lassiter.artstation.com/projects/Z5PVNX" },
+        { file: "05", caption: "Cathedral Window · Tileable Quixel Mixer study", url: "https://lassiter.artstation.com/projects/rREZeG" },
+        { file: "06", caption: "Rocky Sand · Procedural terrain material", url: "https://lassiter.artstation.com/projects/A9wQ1V" },
+        { file: "07", caption: "Aged Wood · Procedural painted timber", url: "https://lassiter.artstation.com/projects/8lw8ox" },
+        { file: "08", caption: "Grassland Mud · Procedural ground study", url: "https://lassiter.artstation.com/projects/k4EDoK" },
+      ],
+    },
+  };
+
   const matteImageWidth = 1440;
   // Source height and the top and bottom matte, measured at the full image width.
   const terraceMattes = {
@@ -92,6 +199,7 @@
   const gallery = professional.querySelector(".quest-gallery");
   const dialog = document.querySelector("#environment-dialog");
   const title = dialog.querySelector("#environment-title");
+  const externalLink = dialog.querySelector("#environment-link");
   const image = dialog.querySelector(".environment-view-image");
   const video = dialog.querySelector(".environment-view-video");
   const caption = dialog.querySelector(".environment-view-caption");
@@ -105,6 +213,7 @@
   let opener;
   let photos = [];
   let current = 0;
+  let defaultLink;
 
   const previewVideos = document.querySelectorAll(".project-preview-video");
   const visiblePreviews = new Set();
@@ -179,14 +288,26 @@
     }
     caption.textContent = photo.caption;
     count.value = `${current + 1} / ${photos.length}`;
+    if (externalLink) {
+      const link = photo.link ?? defaultLink;
+      if (link?.href) {
+        externalLink.href = link.href;
+        externalLink.textContent = link.label ?? "View on ArtStation";
+        externalLink.hidden = false;
+      } else {
+        externalLink.hidden = true;
+        externalLink.removeAttribute("href");
+      }
+    }
     for (const [i, button] of [...thumbnails.children].entries()) {
       button.setAttribute("aria-pressed", String(i === current));
     }
   }
 
-  function openGallery(trigger, heading, items, start = 0) {
+  function openGallery(trigger, heading, items, start = 0, link) {
     opener = trigger;
     title.textContent = heading;
+    defaultLink = link;
     photos = items;
     const single = photos.length === 1;
     navigation.hidden = single;
@@ -258,6 +379,24 @@
       return;
     }
 
+    if (trigger.dataset.art) {
+      const artKey = trigger.dataset.art;
+      const art = artGalleries[artKey];
+      if (!art?.items?.length) return;
+      const folder = `radiance/art/${artKey}`;
+      const items = art.items.map(({ file, video: isVideo, caption, url }) => ({
+        slug: file,
+        caption,
+        video: Boolean(isVideo),
+        loop: Boolean(isVideo),
+        src: `${folder}/${file}.${isVideo ? "mp4" : "webp"}`,
+        thumbnail: `${folder}/${file}-${isVideo ? "poster" : "thumb"}.webp`,
+        link: url ? { href: url, label: "View on ArtStation" } : undefined,
+      }));
+      openGallery(trigger, art.title, items, 0, { href: art.url, label: "View on ArtStation" });
+      return;
+    }
+
     const key = trigger.dataset.gallery ?? trigger.dataset.environment;
     if (key === "immersive-home") {
       const reels = [
@@ -314,6 +453,8 @@
 
   dialog.addEventListener("close", () => {
     clearVideo();
+    image.removeAttribute("src");
+    image.alt = "";
     updatePreviewPlayback();
     opener?.focus({ preventScroll: true });
   });

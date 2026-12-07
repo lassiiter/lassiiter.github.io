@@ -95,9 +95,10 @@ function createRadianceFlock() {
   };
 
   const groups = [
-    ["#experience", 5],
-    ["#projects", 6],
-    ["#professional", 5],
+    ["#experience", 4],
+    ["#art", 3],
+    ["#projects", 5],
+    ["#professional", 4],
     [".mini-chamber", 1, true],
   ]
     .map(([selector, count, solo], index) => ({
@@ -105,7 +106,7 @@ function createRadianceFlock() {
       count,
       index,
       solo: Boolean(solo),
-      shared: ["#projects", "#professional", "#experience"].includes(selector),
+      shared: ["#projects", "#professional", "#art", "#experience"].includes(selector),
       birds: [],
       box: null,
     }))
