@@ -614,7 +614,7 @@
   const watchLink = featured.querySelector(".featured-keynote-watch");
   const clips = [
     {
-      speaker: "Mark Zuckerberg",
+      title: "Opening Keynote",
       video: keynote.dataset.videoSrc,
       poster: cover.getAttribute("src"),
       alt: cover.getAttribute("alt"),
@@ -622,10 +622,10 @@
       watch: keynote.href,
     },
     {
-      speaker: "Andrew Bosworth",
+      title: "Developer Keynote",
       video: "radiance/keynotes/andrew-bosworth.mp4",
       poster: "radiance/keynotes/andrew-bosworth-poster.webp",
-      alt: "Andrew Bosworth presenting Meta Quest Immersive Home on stage at Connect 2025.",
+      alt: "Meta Quest Immersive Home presented on stage during the Meta Connect 2025 Developer Keynote.",
       dimensions: [1953, 1022],
       watch: "https://www.youtube.com/watch?v=KWdUxc24dIw&t=2592s",
     },
@@ -641,7 +641,7 @@
     stopPlayback?.();
     keynote.href = clip.watch;
     keynote.dataset.videoSrc = clip.video;
-    keynote.setAttribute("aria-label", `Play ${clip.speaker}’s Immersive Home clip`);
+    keynote.setAttribute("aria-label", `Play ${clip.title} Immersive Home clip`);
     playLabel.textContent = "Play keynote";
     cover.src = clip.poster;
     cover.alt = clip.alt;
@@ -657,12 +657,12 @@
     event.preventDefault();
 
     const player = document.createElement("video");
-    const { speaker } = clips[currentClip];
+    const { title } = clips[currentClip];
     player.controls = true;
     player.playsInline = true;
     player.poster = cover.src;
     player.tabIndex = 0;
-    player.setAttribute("aria-label", `${speaker} presents Immersive Home at Meta Connect 2025`);
+    player.setAttribute("aria-label", `Immersive Home clip from Meta Connect 2025 ${title}`);
 
     stopPlayback = () => {
       player.removeEventListener("error", showFallback);
@@ -676,7 +676,7 @@
       if (!player.isConnected) return;
       const restoreFocus = document.activeElement === player;
       delete keynote.dataset.videoSrc;
-      keynote.setAttribute("aria-label", `Watch ${speaker}’s keynote on YouTube`);
+      keynote.setAttribute("aria-label", `Watch ${title} on YouTube`);
       playLabel.textContent = "Watch on YouTube";
       player.replaceWith(keynote);
       stopPlayback();

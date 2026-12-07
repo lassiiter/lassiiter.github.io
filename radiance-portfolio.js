@@ -7,6 +7,7 @@
   const flock = window.createRadianceFlock?.();
 
   const maxEmitters = 36;
+  const maxDividers = 8;
   const maxBlockers = Math.max(24, document.querySelectorAll("[data-baffle], [data-aperture-baffle]").length + 1);
   const maxShadowSpans = 8;
   const maxTitleSamples = 9;
@@ -16,6 +17,7 @@
   const maxBoidMembers = flock?.maxMembers ?? 1;
   const boidTextureWidth = maxBoidMembers * 2 + 1;
   const pointLightReach = .44;
+  const dividerLightReach = .28;
   const boidFalloffScale = 1.2;
   const boidLightReach = .34;
   const reflectorSamples = 32;
@@ -30,6 +32,8 @@
   const blockerTexBuf = new Float32Array(maxBlockers * 2 * 4);
   const glassTexBuf = new Float32Array(maxGlassPanes * 3 * 4);
   const emitterTexBuf = new Float32Array(maxEmitters * 2 * 4);
+  const dividerBoxesBuf = new Float32Array(maxDividers * 4);
+  const dividerDispsBuf = new Float32Array(maxDividers * 2);
   const reflectorBuf = new Float32Array(reflectorSamples * maxReflectors * 4);
   const pointSourcesBuf = new Float32Array(maxPointLights * 4);
   const pointColorsBuf = new Float32Array(maxPointLights * 3);
@@ -365,8 +369,10 @@ Interval traceSegment(vec2 start, vec2 end) {
   float emissiveAt=stopAt;
   vec3 energy=vec3(0.);
   for(int i=0;i<emitterCount;i++) {
+    vec4 em=emitterColor(i);
+    if(em.a==2.) continue;
     float hit=boxHit(start,inverse,emitterBox(i));
-    if(hit<emissiveAt) { emissiveAt=hit; energy=emitterColor(i).rgb; }
+    if(hit<emissiveAt) { emissiveAt=hit; energy=em.rgb; }
   }
   if(delta.y>1e-6 && stopAt<1.) {
     vec2 hitPoint=start+delta*stopAt;
@@ -644,6 +650,54 @@ vec3 titleLightAt(vec2 world,float wallDistance) {
 
 `;
 
+  const dividerBarShading = `
+float capsuleDistance(vec2 p, vec2 center, float halfWidth) {
+  vec2 q=vec2(clamp(p.x,center.x-halfWidth,center.x+halfWidth),center.y);
+  return length(p-q);
+}
+void sampleDividerBar(vec2 world, float wallDistance, vec4 box, vec2 disp, out vec3 incident, out vec3 halo) {
+  incident=vec3(0.);
+  halo=vec3(0.);
+  if(wallDistance<=0.) return;
+  vec2 rel=world-box.xy;
+  if(capsuleDistance(world,box.xy,box.z)>=${dividerLightReach}) return;
+  float dispLen=max(length(disp),1e-5);
+  vec2 axis=disp/dispLen;
+  float u=dot(rel,axis)/(length(rel)+.012);
+  float wWarm=smoothstep(-.35,.72,u);
+  float wCool=smoothstep(-.35,.72,-u);
+  float wMid=.38*exp(-u*u*4.2);
+  float segW=box.z*.78;
+  float diskR=max(box.z*.72,.008);
+  vec2 pW=box.xy+disp;
+  vec2 pM=box.xy;
+  vec2 pC=box.xy-disp;
+  float dW=capsuleDistance(world,pW,segW);
+  float dM=capsuleDistance(world,pM,segW);
+  float dC=capsuleDistance(world,pC,segW);
+  vec2 toW=pW-world;
+  vec2 toM=pM-world;
+  vec2 toC=pC-world;
+  float visW=lampVisibility(world,vec4(pW,diskR,1.),length(toW),wallDistance);
+  float visM=lampVisibility(world,vec4(pM,diskR,1.),length(toM),wallDistance);
+  float visC=lampVisibility(world,vec4(pC,diskR,1.),length(toC),wallDistance);
+  float fW=.32*exp(-dW*17.5)*(1.-smoothstep(.14,${dividerLightReach},dW))*wWarm*visW;
+  float fM=.32*exp(-dM*17.5)*(1.-smoothstep(.14,${dividerLightReach},dM))*wMid*visM;
+  float fC=.32*exp(-dC*17.5)*(1.-smoothstep(.14,${dividerLightReach},dC))*wCool*visC;
+  float hW=.26*exp(-dW*82.)*(.25+.75*wWarm)*visW;
+  float hM=.26*exp(-dM*82.)*.65*visM;
+  float hC=.26*exp(-dC*82.)*(.25+.75*wCool)*visC;
+  vec3 cW=vec3(1.,.42,.02);
+  vec3 cM=vec3(1.,.98,.95);
+  vec3 cC=vec3(.04,.62,1.);
+  vec3 gW=visW>0. ? throughGlass(world,toW,1.) : vec3(0.);
+  vec3 gM=visM>0. ? throughGlass(world,toM,1.) : vec3(0.);
+  vec3 gC=visC>0. ? throughGlass(world,toC,1.) : vec3(0.);
+  incident=cW*gW*fW + cM*gM*fM + cC*gC*fC;
+  halo=cW*gW*hW + cM*gM*hM + cC*gC*hC;
+}
+`;
+
   const penumbraMath = `
 vec3 penumbraDiffraction(float v) {
   float edge=4.*v*(1.-v);
@@ -835,7 +889,11 @@ float mistAt(vec2 world) {
   float wisps=mistNoise(q)*.57+mistNoise(q*2.16)*.28+mistNoise(q*4.33)*.15;
   return fogDensity*(.047+spread*(.17+.84*smoothstep(.12,.87,wisps)));
 }
-${splitLights ? layerSampling : diskTransport + titleShading + lightTypes + groupedLights}
+${splitLights ? layerSampling : diskTransport + titleShading + dividerBarShading + `
+uniform vec4 dividerBoxes[${maxDividers}];
+uniform vec2 dividerDisps[${maxDividers}];
+uniform int dividerCount;
+` + lightTypes + groupedLights}
 vec3 storeLighting(vec3 value) {
   // The 8-bit fallback uses a square-root encoding to retain detail in the shadows.
   return packedLighting ? sqrt(max(value,vec3(0.))/packedRange) : value;
@@ -859,6 +917,12 @@ void main() {
   vec3 cascadeGI=radiance;
   PointLighting points=shadePointLights(world,wallDistance);
   vec3 direct=points.incident${splitLights ? "" : "+titleLightAt(world,wallDistance)"};
+  ${splitLights ? "" : `for(int i=0;i<dividerCount;i++) {
+    vec3 dInc, dHalo;
+    sampleDividerBar(world,wallDistance,dividerBoxes[i],dividerDisps[i],dInc,dHalo);
+    direct+=dInc;
+    points.halo+=dHalo;
+  }`}
   radiance=(radiance+direct)*fieldReveal;
   vec2 grid=abs(fract(world*24.)-.5);
   float grout=smoothstep(.46,.49,max(grid.x,grid.y));
@@ -902,7 +966,7 @@ void main() {
   bool drawFixtureCore;
   vec4 emission=visibleFixture(world,drawFixtureCore);
   float isEmitter=drawFixtureCore || showProbes ? 1.-smoothstep(-.0006,.001,emission.a) : 0.;
-  float glow=exp(-max(0.,emission.a)*95.);
+  float glow=drawFixtureCore ? exp(-max(0.,emission.a)*95.) : 0.;
   surface+=emission.rgb*glow*.18*emitterReveal;
   surface=mix(surface,min(vec3(1.),emission.rgb*.84+.19),isEmitter*emitterReveal);
 
@@ -1142,6 +1206,49 @@ void main() {
   out1=vec4(filtered*(halo*vis),0.);
 }`, diskQuadVertex];
 
+  const dividerQuadVertex = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 dividerBoxes[${maxDividers}];
+uniform vec2 dividerDisps[${maxDividers}];
+uniform vec2 screenSize;
+uniform float scrollOffset;
+flat out vec4 barBox;
+flat out vec2 barDisp;
+void main() {
+  barBox=dividerBoxes[gl_InstanceID];
+  barDisp=dividerDisps[gl_InstanceID];
+  float reach=barBox.z+${dividerLightReach}+length(barDisp)+.01;
+  const vec2 oct[8]=vec2[8](
+    vec2(-1.,-.42),vec2(-1.,.42),vec2(-.42,-1.),vec2(-.42,1.),
+    vec2(.42,-1.),vec2(.42,1.),vec2(1.,-.42),vec2(1.,.42)
+  );
+  vec2 uv=(barBox.xy+oct[gl_VertexID]*reach-vec2(0.,scrollOffset))/screenSize;
+  gl_Position=barBox.z>0. ? vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.) : vec4(2.,2.,0.,1.);
+}`;
+
+  const dividerLightProgram = [`#version 300 es
+precision highp float;
+precision highp int;
+layout(location=0) out vec4 out0;
+layout(location=1) out vec4 out1;
+` + scene + segmentQueries + glassHeader + glassRay + shadowIntervals + shadeInputs + diskMath + diskShadows(false) + dividerBarShading + `
+flat in vec4 barBox;
+flat in vec2 barDisp;
+uniform highp sampler2D surfaceField;
+void main() {
+  ivec2 px=ivec2(gl_FragCoord.xy);
+  float wallDistance=texelFetch(surfaceField,px,0).a;
+  if(wallDistance<=0.) discard;
+  vec2 uv=gl_FragCoord.xy/raster;
+  vec2 world=vec2(uv.x,1.-uv.y)*screenSize+vec2(0.,scrollOffset);
+  vec3 inc, halo;
+  sampleDividerBar(world,wallDistance,barBox,barDisp,inc,halo);
+  if(max(max(inc.r,max(inc.g,inc.b)),max(halo.r,max(halo.g,halo.b)))<=0.) discard;
+  out0=vec4(inc,0.);
+  out1=vec4(halo,0.);
+}`, dividerQuadVertex];
+
   const titleProgram = precision + scene + segmentQueries + glassHeader + glassRay + shadowIntervals + shadeInputs + diskMath + diskShadows(false) + titleShading + `
 uniform highp sampler2D surfaceField;
 void main() {
@@ -1171,6 +1278,7 @@ void main() {
 
   const defaultPalette = {
     pearl: [1, .74, .54],
+    prism: [1, .97, .94],
     cyan: [.06, .74, 1],
     violet: [.60, .18, 1],
     peach: [1, .40, .23],
@@ -1213,6 +1321,7 @@ void main() {
   let firstLitPresented = false;
   let uiRevealed = false;
   let caSmooth;
+  const dividerCaMap = new WeakMap();
   let geometryVersion = 0;
   let opticalPlaying = !reducedMotion.matches;
   const flockEnabled = Boolean(flock);
@@ -1503,7 +1612,7 @@ void main() {
       verifiedMrt = true;
       fieldScroll = undefined;
     }
-    function draw({ diskVis, primaryGlass, boidGlass, title, gather }, view, fieldTexture, rebuild, boidPack, reuseDirect) {
+    function draw({ diskVis, primaryGlass, boidGlass, dividerLight, title, gather }, view, fieldTexture, rebuild, boidPack, reuseDirect) {
       const { width, height } = layers.surfaceField;
       const primaryCount = view.primaryPointCount[1];
       const totalBoids = boidPack ? boidPack.totalBoids : 0;
@@ -1597,6 +1706,13 @@ void main() {
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 8);
         }
       }
+      if (view.dividerCount[1] && dividerLight) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        drawTo(gl, primaryMrt, width, height);
+        uniforms(gl, dividerLight, view);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 8, view.dividerCount[1]);
+      }
       if (view.titleSampleCount[1] && title) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
@@ -1664,7 +1780,7 @@ void main() {
     // An explicit test revision changes the GLSL source used for the browser's cache key.
     const revisionDirective = /^[1-9]\d{0,8}$/.test(revision) ? `\n#define RADIANCE_TEST_REVISION ${revision}\n` : "";
     const specs = [[cascadeShader(splitLights, splitLights)], [integrate], [resolveShader(splitLights)], [composite]];
-    if (splitLights) specs.push(diskVisProgram, primaryGlassProgram, boidGlassProgram, [gatherProgram(true)]);
+    if (splitLights) specs.push(diskVisProgram, primaryGlassProgram, boidGlassProgram, [gatherProgram(true)], dividerLightProgram);
     const programs = specs.map(([fragment, vertexSource]) => [fragment + revisionDirective, vertexSource]);
     const t0 = performance.now();
     const lightLayers = splitLights ? createLightLayers(gl) : null;
@@ -1727,8 +1843,8 @@ void main() {
     }
     resizeTargets(lightingSizeFor(document.documentElement.clientWidth, innerHeight + 2 * scrollGuardHeight(innerHeight)));
     const compiling = createProgramsAsync(gl, programs);
-    const [trace, average, shade, present, diskVis, primaryGlass, boidGlass, gather] = await compiling;
-    const lightPrograms = { diskVis, primaryGlass, boidGlass, title: null, gather };
+    const [trace, average, shade, present, diskVis, primaryGlass, boidGlass, gather, dividerLight] = await compiling;
+    const lightPrograms = { diskVis, primaryGlass, boidGlass, dividerLight, title: null, gather };
     let secondaryStarted = false;
     let secondaryQueued = false;
     let originalPrograms = null;
@@ -2057,8 +2173,8 @@ void main() {
 
   function layout() {
     const extinctionFor = color => color.map(channel => 1.4 + (1 - channel) * 46);
-    const materials = colorStudy ? { cobalt: palette.cyan, amethyst: palette.violet }
-      : { cobalt: [.16, .54, 1], amethyst: [.7, .3, .92] };
+    const materials = colorStudy ? { cobalt: palette.cyan, amethyst: palette.violet, amber: [1, .66, .20] }
+      : { cobalt: [.16, .54, 1], amethyst: [.7, .3, .92], amber: [1, .66, .20] };
     needsLayout = false;
     const width = document.documentElement.clientWidth;
     const height = window.innerHeight;
@@ -2069,6 +2185,7 @@ void main() {
     sizePageCanvas(canvas, width, sceneHeight);
     const blockers = [];
     const fixtures = [];
+    const dividers = [];
     const reflectors = [];
     const opening = opticsStage.getBoundingClientRect();
     const stageX = opening.left / unit;
@@ -2131,10 +2248,18 @@ void main() {
         blockers.push(box);
         if (element.dataset.reflector) reflectors.push({ box: box.slice(0, 4), color: materials[element.dataset.reflector] });
       } else {
-        const color = palette[element.dataset.emitter];
-        // Aperture's divider draws its thin face in CSS. The shader supplies its glow.
+        const color = palette[element.dataset.emitter] ?? palette.prism;
+        // Aperture's divider draws its thin face in CSS. The shader supplies its chromatic glow.
         const divider = element.parentElement.classList.contains("partition");
-        if (divider) element.style.setProperty("--divider-light", `rgb(${color.map(channel => channel * 255).join(" ")})`);
+        if (divider) {
+          element.style.setProperty("--divider-light", `rgb(${color.map(channel => channel * 255).join(" ")})`);
+          dividers.push({
+            element,
+            box,
+            docX: (left + right) * .5,
+            docY: (top + bottom) * .5 + window.scrollY,
+          });
+        }
         fixtures.push({ shape: box, color, kind: divider ? 2 : 0 });
       }
     }
@@ -2179,7 +2304,7 @@ void main() {
       unit, clientWidth: width, heroCenterDoc,
       screenSize: [width / unit, height / unit], lightingSize,
       sceneSize: [width / unit, sceneHeight / unit], height, sceneHeight, scrollMargin,
-      blockers, sortedBlockers, blockerCount, fixtures, reflectors, opticsBox, panes, glassCount, glassTint,
+      blockers, sortedBlockers, blockerCount, fixtures, dividers, reflectors, opticsBox, panes, glassCount, glassTint,
       geometryVersion: ++geometryVersion, texUploadVersion: 0, lastBandScroll: NaN,
       blockerTexData: blockerTexBuf, glassTexData: glassTexBuf,
       viewBlockerCount: blockerCount, viewGlassCount: glassCount,
@@ -2732,6 +2857,39 @@ void main() {
     if (activeTitle && !titleGeometryCache.has(activeTitle)) {
       titleGeometryCache.set(activeTitle, measureTitle(activeTitle, unit));
     }
+    let dividerCount = 0;
+    const minDivY = scrollOffset - dividerLightReach;
+    const maxDivY = scrollOffset + sceneSize[1] + dividerLightReach;
+    const divCaBlend = reducedMotion.matches ? 1 : revealing ? .18 : .42;
+    for (let i = 0; i < sceneData.dividers.length && dividerCount < maxDividers; i++) {
+      const div = sceneData.dividers[i];
+      const sh = div.box;
+      if (sh[1] < minDivY || sh[1] > maxDivY) continue;
+      let ca = dividerCaMap.get(div.element);
+      if (!ca) { ca = [-1.85, -.55]; dividerCaMap.set(div.element, ca); }
+      const cx = div.docX / clientWidth;
+      const cy = (div.docY - viewTop) / height;
+      const dx = light[0] - cx;
+      const dy = light[1] - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const proximity = Math.exp(-dist * 2.1);
+      const dirScale = 1 / Math.sqrt(dx * dx + dy * dy + .04);
+      const targetX = -1.85 * (1 - proximity * .72) + (-dx * dirScale * 2.6) * proximity;
+      const targetY = -.55 * (1 - proximity * .72) + (-dy * dirScale * .85) * proximity;
+      ca[0] += (targetX - ca[0]) * divCaBlend;
+      ca[1] += (targetY - ca[1]) * divCaBlend;
+      div.element.style.setProperty("--bar-ca-x", `${ca[0].toFixed(2)}px`);
+      div.element.style.setProperty("--bar-ca-y", `${ca[1].toFixed(2)}px`);
+      const off4 = dividerCount * 4;
+      dividerBoxesBuf[off4] = sh[0];
+      dividerBoxesBuf[off4 + 1] = sh[1];
+      dividerBoxesBuf[off4 + 2] = sh[2];
+      dividerBoxesBuf[off4 + 3] = sh[3];
+      const off2 = dividerCount * 2;
+      dividerDispsBuf[off2] = ca[0] * .0046;
+      dividerDispsBuf[off2 + 1] = ca[1] * .0042;
+      dividerCount++;
+    }
     const titleLighting = titleGeometryCache.get(activeTitle) ?? { titleSampleCount: ["1i", 0] };
     pipeline({
       ...environment,
@@ -2741,6 +2899,9 @@ void main() {
       "pointColors[0]": ["3fv", pointColorsBuf],
       pointCount: ["1i", pointCount],
       primaryPointCount: ["1i", primaryCount],
+      "dividerBoxes[0]": ["4fv", dividerBoxesBuf],
+      "dividerDisps[0]": ["2fv", dividerDispsBuf],
+      dividerCount: ["1i", dividerCount],
       boidMembers: ["1i", 5],
       clusteredBoids: ["1i", Number(flockGroups.length > 0)],
       fogPhase: ["1f", mistPhase],

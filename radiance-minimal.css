@@ -173,8 +173,13 @@ body[data-layout="aperture"] {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--divider-light, var(--cold)) 65%, white), var(--divider-light, var(--cold)));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--divider-light, var(--cold)) 55%, transparent);
+  background: linear-gradient(180deg, #ffffff, #e8edf6);
+  box-shadow:
+    0 0 4px rgba(245, 249, 255, .64),
+    calc(var(--bar-ca-x, -1.85px) * 1) calc(var(--bar-ca-y, -.55px) * 1) 1.5px rgba(255, 168, 52, .90),
+    calc(var(--bar-ca-x, -1.85px) * -1) calc(var(--bar-ca-y, -.55px) * -1) 1.5px rgba(48, 200, 255, .90),
+    calc(var(--bar-ca-x, -1.85px) * 2.25) calc(var(--bar-ca-y, -.55px) * 2.25) 6.5px rgba(255, 126, 24, .54),
+    calc(var(--bar-ca-x, -1.85px) * -2.25) calc(var(--bar-ca-y, -.55px) * -2.25) 6.5px rgba(56, 152, 255, .54);
   opacity: 0;
   transition: opacity 640ms cubic-bezier(.22, 1, .36, 1);
 }
@@ -566,10 +571,19 @@ body[data-layout="aperture"] {
 [data-layout="aperture"] .foot .partition i:first-child { left: 0; width: 40%; }
 [data-layout="aperture"] .foot .partition i:last-child { right: 0; width: 47%; }
 .scene-glass { position: absolute; width: clamp(10px,1.35vw,20px); height: clamp(54px,7vw,112px); pointer-events: none; }
-#projects > .scene-glass { left: 12%; top: 23%; }
-#professional > .scene-glass { right: 1%; top: 47%; }
-#art > .scene-glass { left: 10%; bottom: 10%; }
-#experience > .scene-glass { left: 10%; bottom: 14%; }
+#projects > .scene-glass:not(.right-glass) { left: 12%; top: 23%; }
+#art > .scene-glass:not(.right-glass) { left: 10%; bottom: 10%; }
+#experience > .scene-glass:not(.right-glass) { left: 10%; bottom: 14%; }
+[data-layout="aperture"] .section > .right-glass {
+  left: auto;
+  bottom: auto;
+  right: calc(-1 * clamp(1.9rem, var(--content-inset) * var(--right-slot, .5), max(1.9rem, calc(var(--content-inset) - 1.5rem))));
+}
+[data-layout="aperture"] #professional > .right-glass-upper { top: 18%; --right-slot: .54; }
+[data-layout="aperture"] #professional > .right-glass-mid { right: 1%; top: 56%; }
+[data-layout="aperture"] #projects > .right-glass { top: 42%; --right-slot: .58; }
+[data-layout="aperture"] #art > .right-glass { top: 46%; --right-slot: .48; }
+[data-layout="aperture"] #experience > .right-glass { top: 48%; --right-slot: .54; }
 [data-layout="aperture"] #projects > .flight-glass { left: 17%; top: 69%; right: auto; }
 [data-layout="aperture"] #professional > .flight-glass { left: 8%; top: 37%; right: auto; }
 [data-layout="aperture"] #professional > .flight-glass-secondary { left: 16%; top: 57%; right: auto; }
@@ -607,11 +621,17 @@ body[data-layout="aperture"] {
   [data-layout="aperture"] #experience > .flight-glass-secondary { --flight-slot: .52; }
   [data-layout="aperture"] #experience > .flight-wall { --flight-slot: .31; }
 }
+@media (max-width: 940px) {
+  [data-layout="aperture"] .section > .right-glass { right: -1.5rem; }
+  [data-layout="aperture"] #professional > .right-glass-mid { right: 1%; }
+}
 @media (max-width: 780px) {
-  #projects > .scene-glass { left: auto; right: -2%; top: 1.25rem; }
-  #professional > .scene-glass { right: -2%; top: 1.45rem; }
-  #art > .scene-glass { left: auto; right: -2%; top: .85rem; }
-  #experience > .scene-glass { left: auto; right: -2%; bottom: auto; top: .6rem; }
+  #projects > .scene-glass:not(.right-glass) { left: auto; right: -2%; top: 1.25rem; }
+  #art > .scene-glass:not(.right-glass) { left: auto; right: -2%; top: .85rem; }
+  #experience > .scene-glass:not(.right-glass) { left: auto; right: -2%; bottom: auto; top: .6rem; }
+  [data-layout="aperture"] .section > .right-glass { right: -2%; }
+  [data-layout="aperture"] #professional > .right-glass-upper { top: 1.45rem; }
+  [data-layout="aperture"] #professional > .right-glass-mid { top: 56%; }
   [data-layout="aperture"] :is(#projects, #art) > .flight-glass { left: -2%; }
   [data-layout="aperture"] :is(#projects, #art, #experience) > .flight-glass-secondary { left: -2%; }
   [data-layout="aperture"] :is(#projects, #art, #experience) > .flight-wall { left: -3%; }

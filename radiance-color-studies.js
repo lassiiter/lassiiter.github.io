@@ -12,7 +12,7 @@
   };
   const rgb = hex => hex.slice(1).match(/../g).map(channel => parseInt(channel, 16) / 255);
   const [red, orange, , green, blue, violet] = scheme.spectrum;
-  const roles = { pearl: scheme.lamp, cyan: blue, violet, rose: red, peach: orange, lime: green };
+  const roles = { pearl: scheme.lamp, prism: scheme.lamp, cyan: blue, violet, rose: red, peach: orange, lime: green };
 
   window.radianceColorStudy = {
     palette: Object.fromEntries(Object.entries(roles).map(([name, hex]) => [name, rgb(hex)])),
