@@ -3119,7 +3119,7 @@ void main() {
     if (placementPress?.id === event.pointerId && Math.hypot(event.clientX - placementPress.x, event.clientY - placementPress.y) > 8) {
       placementPress = undefined;
     }
-    if (following && event.pointerType === "mouse" && !overControls(event)) {
+    if (following && event.pointerType === "mouse") {
       place(event.clientX, event.clientY);
     }
   }, { passive: true });
