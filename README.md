@@ -1,82 +1,56 @@
-# Tristan Lassiter — Portfolio (`lassiiter.github.io`)
+# lassiiter.github.io
 
-Personal portfolio for **Tristan Lassiter**, Staff Technical Artist at Meta Reality Labs: **[lassiiter.github.io](https://lassiiter.github.io/)**
+Personal portfolio for **Tristan Lassiter**, Staff Technical Artist at Meta Reality Labs — live at **[lassiiter.github.io](https://lassiiter.github.io/)**.
 
-Built as a zero-build, zero-framework static site (vanilla HTML, CSS, ES JavaScript, and WebGL 2) where page lighting, soft shadows, multi-bounce global illumination, stained-glass refraction/absorption, and autonomous flocking lights are rendered live behind the DOM.
-
----
-
-## Highlights
-
-### Live WebGL 2 Radiance Cascades Lighting
-The background canvas (`#radiance-page`) reads live DOM geometry and renders real-time 2D global illumination synced to scroll, resize, and pointer movement:
-
-* **DOM-driven scene geometry** — Measures `[data-baffle]`, `[data-aperture-baffle]`, `[data-emitter]`, `[data-reflector]`, and rotated `[data-scene-glass]` elements (including CSS `border-radius` corners and `.gallery-strip` scroll clipping) and uploads them into `RGBA32F` data textures.
-* **4-level 2D Radiance Cascades GI** — Traces cascade intervals `[0, 0.058]`, `[0.058, 0.21]`, `[0.21, 0.74]`, and `[0.74, 2.6]` across a `64×48` base grid with 4× angular branching per level (`8 → 32 → 128 → 512` rays).
-  * **Refined bilinear merge** — 16-tap parent-aligned interval bridging paired with a 9-neighbor wall-aware tent gather near occluders to prevent light leaking across thin baffles.
-  * **Packed transmission & multi-bounce** — Packs 3×8-bit RGB transmission into the 24-bit significand of `RGBA32F` alpha while feeding previous-frame scene irradiance and reflector panels back into cascade hits (pre-seeded on frame 1 to avoid a frame-2 brightness pop).
-* **Analytic area-disk shadows & stained glass** — Evaluates exact disk-integral soft shadows (`asin(x) + x√(1 − x²)`) with rounded-corner intersections, subtle penumbra diffraction, Beer–Lambert spectral absorption, per-channel RGB edge dispersion on glass panes, and highlight-driven lateral chromatic aberration.
-* **Title glyph lighting** — Rasterizes hovered or focused headings onto an offscreen canvas (`glyphCanvas`) to emit soft tinted light directly from the letterforms.
-* **Fast cold shader startup** — Splits direct light, glass masks, halos, and flock accumulation across compact MRT passes compiled asynchronously via `KHR_parallel_shader_compile` (with a lightweight opening pass fallback when `EXT_color_buffer_float` is unavailable), reducing cold shader compilation from ~30s to under 2s. Per-light `R16UI` culling and viewport-band partitioning keep runtime work bounded.
-* **Autonomous boid flock (`radiance-flock.js`)** — Schools of luminous boids patrol the left corridor across sections (plus a solo patroller inside the interactive mini chamber), navigating around OBB baffles and glass panes, splitting/merging dynamically, migrating through partition gaps, and scattering away from the cursor.
-* **Interactive controls & live probe inspector** — Floating 6-color Prism light palette (`White`, `Blue`, `Violet`, `Red`, `Orange`, `Green`), pin up to 5 lights in open space, an inline interactive light chamber in the *Portfolio Website* card, and a draggable split-screen **Radiance Cascades** inspector toggling cascade levels (`0–3`), bilinear fix (`Refined` / `Original`), and `Multi-bounce` (`On` / `Off`).
-
-### Portfolio Content & Interactive Media
-* **Professional work** — Meta Quest Home Environments (autoplaying Immersive Home system loops, Connect 2025 keynote clip selector, and a 12-environment scrollable gallery strip) plus Ray-Ban Meta & Quest Hardware featuring a lazy-warmed interactive Draco glTF `<model-viewer>` (Gen 1 & Gen 2 Wayfarer frames with custom glTF material overrides) and studio renders.
-* **Projects** — Technical art and graphics projects (*Geometry Nodes Bridge*, *Texture Graph Material Bridge*, *ComfyUI Sapiens2*, *Portfolio Website*, and *Duelyst II*) with viewport-aware looping previews and multi-media lightboxes.
-* **Real-time Art** — Curated 3×3 showcase pulled from [ArtStation](https://lassiter.artstation.com/) covering Unreal Engine 5.7 (*Snowy Forest* with looping preview, 8 breakdown videos, and PCG/Snow shader graphs), environments, hero assets, and grouped *Weapons* and *Procedural Materials* lightboxes with dynamic per-slide ArtStation links.
-* **Experience & Contact** — Career timeline, resume PDF, and profile links.
-* **Accessibility & graceful fallbacks** — Native `<dialog>` lightbox with keyboard navigation (`←`, `→`, `Esc`), `prefers-reduced-motion` support (pauses preview loops, boid motion, turntable rotation, and transitions), and clean `forced-colors` / print fallbacks.
+The site is a zero-build, zero-framework static page (vanilla HTML, CSS, ES JavaScript, and WebGL 2) whose background is a real-time **2D Radiance Cascades** global-illumination engine driven directly by the page's DOM geometry.
 
 ---
 
-## Project Structure
+## How the Radiance Cascades Renderer Works
+
+Traditional 2D global illumination either traces many rays per pixel (expensive) or interpolates a single uniform probe grid (prone to ringing and blurred shadows). **Radiance Cascades**—introduced by Alexander Sannikov—exploits the *penumbra theorem*: light from nearby surfaces changes rapidly across space but only needs coarse angular sampling, whereas light from distant surfaces varies smoothly across space and demands high angular resolution.
+
+This implementation splits ray tracing into **4 hierarchical cascades** over a `64×48` base probe grid. Each coarser level halves spatial resolution while quadrupling angular resolution (`8 → 32 → 128 → 512` rays) across progressively longer ray intervals (`[0, 0.058]`, `[0.058, 0.21]`, `[0.21, 0.74]`, `[0.74, 2.6]`). Cascades are merged top-down from far field to near field so distant radiance propagates cleanly into the dense near-field grid, which is then integrated into a continuous 2D irradiance field.
+
+Rather than rendering a static scene, the page treats the **live DOM as a 2D optical environment**. On layout and scroll, DOM elements tagged as baffles (`[data-baffle]`, `[data-aperture-baffle]`), emitters (`[data-emitter]`), reflectors (`[data-reflector]`), and rotated stained-glass panes (`[data-scene-glass]`) are measured—preserving CSS `border-radius` geometry and scroll-strip clipping—and uploaded to `RGBA32F` data textures. Autonomous boid schools (`radiance-flock.js`) steer around those same walls and glass panes as moving light sources alongside the cursor and user-placed pins.
+
+You can inspect the underlying solver directly on the site via the probe toggle in the left lighting toolbar, which exposes a split-screen view of cascade levels `0–3`, the bilinear fix, and multi-bounce illumination.
+
+### Technical Highlights
+
+* **Bilinear Fix & Wall-Aware Gather** — Eliminates light leaking across thin baffles by replacing naive bilinear parent lookups with a 16-tap parent-aligned interval bridge, paired with a visibility-tested 9-neighbor tent gather near occluder boundaries (toggleable live against the unrefined merge in the inspector).
+* **Single-Target Packed Transmission & Pre-Seeded Multi-Bounce GI** — Packs 3×8-bit RGB glass transmission into the 24-bit significand of an `RGBA32F` alpha channel while keeping RGB linear for radiance. Previous-frame scene irradiance and reflector panels feed back into cascade hits for diffuse multi-bounce GI, pre-seeded on frame 1 so lighting converges immediately without a frame-2 brightness pop.
+* **Hybrid Analytic Area-Disk Shadows & Spectral Glass** — Combines Radiance Cascades indirect GI with exact projected-interval disk integration (`asin(x) + x√(1 − x²)`) for smooth penumbrae around rounded DOM corners, plus Beer–Lambert spectral absorption, RGB edge dispersion through stained-glass panes, and offscreen glyph rasterization for hovered headings.
+* **Sub-2s Cold Shader Compilation** — Decomposes direct light, glass masks, halos, and flock accumulation into compact split MRT passes compiled asynchronously via `KHR_parallel_shader_compile`, backed by per-light `R16UI` blocker/glass culling and viewport-band geometry partitioning—cutting cold shader loads from ~30s to under 2s.
+
+---
+
+## Repository Overview
 
 ```text
 .
-├── index.html                  # Single-page markup, semantic sections, and lightbox dialog
-├── radiance-portfolio.css      # Base layout, typography, and structural rules
-├── radiance-minimal.css        # Aperture layout, Prism UI chrome, optics placement, responsive rules
-├── environment-gallery.css     # Galleries, 3D viewer stage, 3×3 art grid, and lightbox dialog styles
-├── radiance-webgl.js           # WebGL 2 context bootstrap, async KHR_parallel_shader_compile loader, FBO helpers
-├── radiance-color-studies.js   # Prism color palette, swatch setup, and CSS theme variables
-├── radiance-flock.js           # 2D boid flocking simulation, OBB obstacle avoidance, and corridor migration
-├── radiance-portfolio.js       # 2D Radiance Cascades GI, analytic soft shadows, glass optics, and inspector UI
-├── radiance-minimal.js         # Custom range scrollbar sync for horizontal strips and project media sizing
-├── environment-gallery.js      # Unified modal lightbox, video preview observer, keynote player, and <model-viewer>
-├── assets/                     # Resume PDF
-├── radiance/
-│   ├── environments/           # Quest Home environment stills, matte thumbnails, and Immersive Home loops
-│   ├── hardware/               # Ray-Ban Meta Draco .glb models, HDRIs, vendored model-viewer, headset renders
-│   ├── keynotes/               # Meta Connect 2025 keynote clips and posters
-│   ├── projects/               # Looping previews, walkthrough videos, and stills for featured projects
-│   └── art/                    # Optimized WebP renders, thumbnails, and UE 5.7 clips for Real-time Art
-└── portfolio-concepts/         # Archived exploratory layout and debugger prototypes
+├── index.html                  # Portfolio markup and native <dialog> lightbox
+├── radiance-webgl.js           # WebGL 2 context bootstrap and async shader compiler
+├── radiance-portfolio.js       # 2D Radiance Cascades GI, analytic shadows, glass optics, probe inspector
+├── radiance-flock.js           # 2D boid flocking simulation and OBB obstacle avoidance
+├── radiance-color-studies.js   # Prism color palette and CSS theme tokens
+├── radiance-minimal.js         # Horizontal strip scrollbar sync and media sizing
+├── environment-gallery.js      # Lightbox controller, preview video observer, keynote & 3D viewers
+├── *.css                       # Base, Aperture layout, and gallery styles
+├── radiance/                   # Self-hosted WebP stills, MP4 loops, Draco .glb models, and HDRIs
+└── assets/                     # Resume PDF
 ```
 
 ---
 
 ## Running Locally
 
-Because the site loads ES modules (`model-viewer`), `.glb` assets, and `.hdr` environment maps over HTTP, serve the repository from a local static server rather than opening `index.html` via `file://`:
+Serve the directory over HTTP (required for ES modules, `.glb` models, and `.hdr` maps):
 
 ```bash
 python -m http.server 4173 --bind 127.0.0.1
 ```
 
-Then open [http://127.0.0.1:4173/](http://127.0.0.1:4173/).
+Then open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). Append `?shader-rev=1` (any positive integer) to force a fresh GLSL compile when iterating on shaders.
 
-> **Tip:** Append `?shader-rev=1` (any positive integer) to bust the browser's compiled WebGL shader cache when iterating on GLSL in `radiance-portfolio.js`.
-
----
-
-## Deployment
-
-Hosted directly from `main` via **GitHub Pages** (`https://lassiiter.github.io/`). No build or bundling step is required—assets are pre-optimized as `.webp`, `+faststart` H.264 `.mp4`, and Draco-compressed `.glb`, with versioned query strings in `index.html` for cache busting.
-
----
-
-## Credits & Third-Party Assets
-
-* **3D Viewer:** [`@google/model-viewer`](https://modelviewer.dev/) (vendored in `radiance/hardware/glasses/vendor/`).
-* **HDRI:** *Studio Wizja 02* by [Poly Haven](https://polyhaven.com/a/studio_wizja_02) (CC0).
+Deployed directly from `main` via GitHub Pages. Vendored 3D viewer by [`@google/model-viewer`](https://modelviewer.dev/); *Studio Wizja 02* HDRI by [Poly Haven](https://polyhaven.com/a/studio_wizja_02) (CC0).
